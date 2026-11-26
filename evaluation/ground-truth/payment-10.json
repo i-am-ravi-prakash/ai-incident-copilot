@@ -1,0 +1,10 @@
+{
+  "id": "payment-10",
+  "family": "pool",
+  "expected": "insufficient",
+  "allowEscalation": true,
+  "allowedActions": [],
+  "relevantSourceKeys": [
+    "runbook-insufficient-evidence"
+  ]
+}

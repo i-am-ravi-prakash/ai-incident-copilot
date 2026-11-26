@@ -1,0 +1,9 @@
+{
+  "id": "payment-25",
+  "version": "payment-replay-v1",
+  "question": "Only the request text is available for this incident",
+  "service": "payment-service",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {}
+}

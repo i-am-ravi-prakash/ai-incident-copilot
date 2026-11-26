@@ -1,0 +1,57 @@
+{
+  "id": "payment-12",
+  "version": "payment-replay-v1",
+  "question": "Why do payments still stall when pool capacity is available?",
+  "service": "payment-service",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "code": "GATEWAY_TIMEOUT",
+          "partition": 1,
+          "offset": 112
+        }
+      ]
+    },
+    "ops_get_database_metrics": {
+      "values": {
+        "window": {
+          "acquisition_timeouts": 0,
+          "completed": 1
+        },
+        "pool": {
+          "activeConnections": 1,
+          "capacity": 2
+        }
+      }
+    },
+    "ops_get_downstream_metrics": {
+      "values": {
+        "timeouts": 9,
+        "max_timeout_duration_ms": 201
+      }
+    },
+    "ops_get_consumer_lag": {
+      "values": [
+        {
+          "partition": 0,
+          "lag": 19
+        }
+      ]
+    },
+    "ops_get_recent_deployments": {
+      "values": [
+        {
+          "revision": 22,
+          "held_connections": 0,
+          "gateway_delay_ms": 550
+        }
+      ]
+    },
+    "ops_get_dead_letter_records": {
+      "values": []
+    }
+  }
+}

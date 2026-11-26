@@ -1,0 +1,39 @@
+{
+  "id": "payment-28",
+  "version": "payment-replay-v1",
+  "question": "A pool graph is missing following a telemetry outage",
+  "service": "payment-service",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": []
+    },
+    "ops_get_downstream_metrics": {
+      "values": {
+        "timeouts": 0,
+        "max_timeout_duration_ms": null
+      }
+    },
+    "ops_get_consumer_lag": {
+      "values": [
+        {
+          "partition": 0,
+          "lag": 9
+        }
+      ]
+    },
+    "ops_get_recent_deployments": {
+      "values": [
+        {
+          "revision": 38,
+          "held_connections": 0,
+          "gateway_delay_ms": 0
+        }
+      ]
+    },
+    "ops_get_dead_letter_records": {
+      "values": []
+    }
+  }
+}

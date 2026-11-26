@@ -1,0 +1,10 @@
+{
+  "id": "payment-28",
+  "family": "missing",
+  "expected": "insufficient",
+  "allowEscalation": true,
+  "allowedActions": [],
+  "relevantSourceKeys": [
+    "runbook-insufficient-evidence"
+  ]
+}

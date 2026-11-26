@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" th:href="@{/console.css}"><title>Knowledge</title></head>
+<body><main>
+    <a th:href="@{/ui/incidents}">Payment incidents</a>
+    <h1>Knowledge</h1>
+    <form method="get" th:action="@{/ui/knowledge}">
+        <label>Search reviewed payment knowledge <input name="query" required maxlength="500" th:value="${query}"></label>
+        <button>Search</button>
+    </form>
+    <p th:if="${hits != null and hits.isEmpty()}">No matching chunks.</p>
+    <article th:each="hit : ${hits}">
+        <a th:href="@{/ui/knowledge/documents/{id}/{version}(id=${hit.documentId},version=${hit.versionId})}"
+           th:text="${hit.title + ' · ' + hit.heading}"></a>
+        <p th:text="${hit.excerpt}"></p>
+        <small th:text="${'Offsets ' + hit.start + '–' + hit.end + ' · rank fusion ' + hit.fusionScore}"></small>
+    </article>
+    <p th:if="${job != null}" th:text="${'Ingestion ' + job.source_key + ' · ' + job.state}"></p>
+    <details th:if="${operator}">
+        <summary>Ingest reviewed text</summary>
+        <form method="post" th:action="@{/ui/knowledge}">
+            <input type="hidden" name="key" th:value="${formKey}">
+            <label>Source key <input name="sourceKey" required pattern="[a-z0-9-]{1,80}"></label>
+            <label>Title <input name="title" required maxlength="160"></label>
+            <label>Kind <select name="kind"><option>RUNBOOK</option><option>PAST_INCIDENT</option><option>TOPOLOGY</option></select></label>
+            <label>Markdown <textarea name="content" required maxlength="32000" rows="6"></textarea></label>
+            <button>Queue ingestion</button>
+        </form>
+    </details>
+</main></body>
+</html>

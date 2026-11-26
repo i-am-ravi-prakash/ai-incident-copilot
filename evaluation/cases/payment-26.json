@@ -1,0 +1,51 @@
+{
+  "id": "payment-26",
+  "version": "payment-replay-v1",
+  "question": "An unfamiliar consumer group has no committed offset yet",
+  "service": "payment-service",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": []
+    },
+    "ops_get_database_metrics": {
+      "values": {
+        "window": {
+          "acquisition_timeouts": 0,
+          "completed": 0
+        },
+        "pool": {
+          "activeConnections": 1,
+          "capacity": 2
+        }
+      }
+    },
+    "ops_get_downstream_metrics": {
+      "values": {
+        "timeouts": 0,
+        "max_timeout_duration_ms": null
+      }
+    },
+    "ops_get_consumer_lag": {
+      "values": [
+        {
+          "partition": 0,
+          "lag": null
+        }
+      ]
+    },
+    "ops_get_recent_deployments": {
+      "values": [
+        {
+          "revision": 36,
+          "held_connections": 0,
+          "gateway_delay_ms": 0
+        }
+      ]
+    },
+    "ops_get_dead_letter_records": {
+      "values": []
+    }
+  }
+}

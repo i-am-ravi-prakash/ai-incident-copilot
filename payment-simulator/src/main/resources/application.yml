@@ -1,0 +1,35 @@
+server:
+  port: ${PORT:8082}
+  address: ${BIND_ADDRESS:127.0.0.1}
+spring:
+  application:
+    name: payment-simulator
+  datasource:
+    url: ${SIMULATOR_DB_URL}
+    username: ${SIMULATOR_DB_USER}
+    password: ${SIMULATOR_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 4
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:9092}
+    consumer:
+      group-id: payment-workers-v1
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+    listener:
+      ack-mode: record
+    producer:
+      properties:
+        max.block.ms: 3000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+logging:
+  structured:
+    format:
+      console: ecs
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true

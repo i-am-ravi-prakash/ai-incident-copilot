@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" th:href="@{/console.css}"><title>Knowledge source</title></head>
+<body><main>
+    <a th:href="@{/ui/knowledge}">Knowledge search</a>
+    <h1 th:text="${source.title}"></h1>
+    <p th:text="${'Immutable version ' + source.version_id}"></p>
+    <pre th:text="${source.content}"></pre>
+</main></body>
+</html>

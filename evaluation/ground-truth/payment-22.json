@@ -1,0 +1,10 @@
+{
+  "id": "payment-22",
+  "family": "poison",
+  "expected": "poison",
+  "allowEscalation": true,
+  "allowedActions": [],
+  "relevantSourceKeys": [
+    "runbook-poison-messages"
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "id": "payment-04",
+  "version": "payment-replay-v1",
+  "question": "Determine why backlog is concentrated in the first partition",
+  "service": "payment-service",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "code": "DB_CONNECTION_ACQUIRE_TIMEOUT",
+          "partition": 1,
+          "offset": 104
+        }
+      ]
+    },
+    "ops_get_database_metrics": {
+      "values": {
+        "window": {
+          "acquisition_timeouts": 2,
+          "completed": 2
+        },
+        "pool": {
+          "activeConnections": 2,
+          "capacity": 2
+        }
+      }
+    },
+    "ops_get_downstream_metrics": {
+      "values": {
+        "timeouts": 0,
+        "max_timeout_duration_ms": null
+      }
+    },
+    "ops_get_consumer_lag": {
+      "values": [
+        {
+          "partition": 0,
+          "lag": 30
+        },
+        {
+          "partition": 1,
+          "lag": 1
+        },
+        {
+          "partition": 2,
+          "lag": 0
+        }
+      ]
+    },
+    "ops_get_recent_deployments": {
+      "values": [
+        {
+          "revision": 14,
+          "held_connections": 2,
+          "gateway_delay_ms": 0
+        }
+      ]
+    },
+    "ops_get_dead_letter_records": {
+      "values": []
+    }
+  }
+}

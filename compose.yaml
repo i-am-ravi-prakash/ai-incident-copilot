@@ -1,0 +1,146 @@
+name: incident-copilot
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.1-pg17
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?run scripts/setup.sh}
+      COPILOT_DB_PASSWORD: ${COPILOT_DB_PASSWORD:?run scripts/setup.sh}
+      SIMULATOR_DB_PASSWORD: ${SIMULATOR_DB_PASSWORD:?run scripts/setup.sh}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./infra/local/init-db.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  kafka-volume-init:
+    image: apache/kafka:3.9.1
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec", "chown 1000:1000 /tmp/kraft-combined-logs"]
+    volumes:
+      - kafka:/tmp/kraft-combined-logs
+  kafka:
+    depends_on:
+      kafka-volume-init:
+        condition: service_completed_successfully
+    image: apache/kafka:3.9.1
+    ports:
+      - "127.0.0.1:${KAFKA_PORT:-9092}:9092"
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: HOST://:9092,INTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: HOST://127.0.0.1:${KAFKA_PORT:-9092},INTERNAL://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: HOST:PLAINTEXT,INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+    volumes:
+      - kafka:/tmp/kraft-combined-logs
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:29092", "--list"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+
+  payment-simulator:
+    build:
+      context: .
+      dockerfile: infra/local/Dockerfile
+      args:
+        MODULE: payment-simulator
+    environment:
+      BIND_ADDRESS: 0.0.0.0
+      PORT: 8082
+      SIMULATOR_DB_USER: ${SIMULATOR_DB_USER:-simulator}
+      SIMULATOR_DB_PASSWORD: ${SIMULATOR_DB_PASSWORD:?run scripts/setup.sh}
+      SIMULATOR_TELEMETRY_TOKEN: ${SIMULATOR_TELEMETRY_TOKEN:-}
+      SIMULATOR_EXECUTOR_TOKEN: ${SIMULATOR_EXECUTOR_TOKEN:-}
+      SIMULATOR_CONTROL_TOKEN: ${SIMULATOR_CONTROL_TOKEN:-}
+      SIMULATOR_DB_URL: jdbc:postgresql://postgres:5432/simulator
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${SIMULATOR_PORT:-8082}:8082"
+  ops-mcp-server:
+    build:
+      context: .
+      dockerfile: infra/local/Dockerfile
+      args:
+        MODULE: ops-mcp-server
+    environment:
+      BIND_ADDRESS: 0.0.0.0
+      PORT: 8081
+      OPS_MCP_TOKEN: ${OPS_MCP_TOKEN:-}
+      SIMULATOR_TELEMETRY_TOKEN: ${SIMULATOR_TELEMETRY_TOKEN:-}
+      SIMULATOR_URL: http://payment-simulator:8082
+    depends_on:
+      - payment-simulator
+    ports:
+      - "127.0.0.1:${OPS_PORT:-8081}:8081"
+  incident-copilot-app:
+    build:
+      context: .
+      dockerfile: infra/local/Dockerfile
+      args:
+        MODULE: incident-copilot-app
+    environment:
+      BIND_ADDRESS: 0.0.0.0
+      PORT: 8080
+      COPILOT_DB_USER: ${COPILOT_DB_USER:-copilot}
+      COPILOT_DB_PASSWORD: ${COPILOT_DB_PASSWORD:?run scripts/setup.sh}
+      COPILOT_DB_SCHEMA: ${COPILOT_DB_SCHEMA:-copilot_demo}
+      OPS_MCP_TOKEN: ${OPS_MCP_TOKEN:-}
+      SIMULATOR_EXECUTOR_TOKEN: ${SIMULATOR_EXECUTOR_TOKEN:-}
+      SIMULATOR_CONTROL_TOKEN: ${SIMULATOR_CONTROL_TOKEN:-}
+      API_VIEWER_TOKEN: ${API_VIEWER_TOKEN:-}
+      API_OPERATOR_TOKEN: ${API_OPERATOR_TOKEN:-}
+      UI_VIEWER_PASSWORD: ${UI_VIEWER_PASSWORD:-}
+      UI_OPERATOR_PASSWORD: ${UI_OPERATOR_PASSWORD:-}
+      APP_MODE: ${APP_MODE:-demo}
+      CHAT_MODEL_CONFIG_ID: ${CHAT_MODEL_CONFIG_ID:-demo-investigator}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen2.5:7b}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-}
+      OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4.1-mini}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-demo}
+      EMBEDDING_MODEL_DIGEST: ${EMBEDDING_MODEL_DIGEST:-}
+      COPILOT_DB_URL: jdbc:postgresql://postgres:5432/copilot
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      OPS_MCP_URL: http://ops-mcp-server:8081
+      SIMULATOR_URL: http://payment-simulator:8082
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      ops-mcp-server:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${COPILOT_PORT:-8080}:8080"
+  ollama:
+    profiles: ["ollama"]
+    image: ollama/ollama:0.13.5
+    ports:
+      - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ollama:/root/.ollama
+volumes:
+  postgres:
+  kafka:
+  ollama:

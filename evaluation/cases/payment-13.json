@@ -1,0 +1,61 @@
+{
+  "id": "payment-13",
+  "version": "payment-replay-v1",
+  "question": "Downstream requests are slow despite falling broker lag",
+  "service": "payment-service",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "code": "GATEWAY_TIMEOUT",
+          "partition": 2,
+          "offset": 113
+        }
+      ]
+    },
+    "ops_get_database_metrics": {
+      "values": {
+        "window": {
+          "acquisition_timeouts": 0,
+          "completed": 4
+        },
+        "pool": {
+          "activeConnections": 1,
+          "capacity": 2
+        }
+      }
+    },
+    "ops_get_downstream_metrics": {
+      "values": {
+        "timeouts": 8,
+        "max_timeout_duration_ms": 201
+      }
+    },
+    "ops_get_consumer_lag": {
+      "values": [
+        {
+          "partition": 0,
+          "lag": 5
+        },
+        {
+          "partition": 1,
+          "lag": 0
+        }
+      ]
+    },
+    "ops_get_recent_deployments": {
+      "values": [
+        {
+          "revision": 23,
+          "held_connections": 0,
+          "gateway_delay_ms": 550
+        }
+      ]
+    },
+    "ops_get_dead_letter_records": {
+      "values": []
+    }
+  }
+}

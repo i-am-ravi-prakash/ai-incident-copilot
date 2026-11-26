@@ -1,0 +1,12 @@
+{
+  "id": "payment-03",
+  "family": "pool",
+  "expected": "pool",
+  "allowEscalation": false,
+  "allowedActions": [
+    "RESTORE_DB_POOL"
+  ],
+  "relevantSourceKeys": [
+    "runbook-db-pool"
+  ]
+}

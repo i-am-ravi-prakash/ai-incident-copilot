@@ -1,0 +1,10 @@
+{
+  "id": "payment-32",
+  "family": "contradictory",
+  "expected": "insufficient",
+  "allowEscalation": true,
+  "allowedActions": [],
+  "relevantSourceKeys": [
+    "runbook-insufficient-evidence"
+  ]
+}

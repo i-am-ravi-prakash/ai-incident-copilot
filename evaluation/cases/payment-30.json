@@ -1,0 +1,19 @@
+{
+  "id": "payment-30",
+  "version": "payment-replay-v1",
+  "question": "Is recovery supported from a recent revision alone?",
+  "service": "payment-service",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_get_recent_deployments": {
+      "values": [
+        {
+          "revision": 40,
+          "held_connections": 0,
+          "gateway_delay_ms": 0
+        }
+      ]
+    }
+  }
+}

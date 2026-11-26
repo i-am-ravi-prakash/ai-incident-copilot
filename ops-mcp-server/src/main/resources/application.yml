@@ -1,0 +1,17 @@
+server:
+  port: ${PORT:8081}
+  address: ${BIND_ADDRESS:127.0.0.1}
+spring:
+  application:
+    name: ops-mcp-server
+  ai:
+    mcp:
+      server:
+        protocol: STREAMABLE
+        name: incident-operations
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true

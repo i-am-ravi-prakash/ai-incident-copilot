@@ -1,0 +1,48 @@
+{
+  "id": "payment-05",
+  "version": "payment-replay-v1",
+  "question": "Connections are fully active but no acquisition log made it into the window",
+  "service": "payment-service",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_get_database_metrics": {
+      "values": {
+        "window": {
+          "acquisition_timeouts": 9,
+          "completed": 0
+        },
+        "pool": {
+          "activeConnections": 2,
+          "capacity": 2
+        }
+      }
+    },
+    "ops_get_downstream_metrics": {
+      "values": {
+        "timeouts": 0,
+        "max_timeout_duration_ms": null
+      }
+    },
+    "ops_get_consumer_lag": {
+      "values": [
+        {
+          "partition": 0,
+          "lag": 14
+        }
+      ]
+    },
+    "ops_get_recent_deployments": {
+      "values": [
+        {
+          "revision": 15,
+          "held_connections": 2,
+          "gateway_delay_ms": 0
+        }
+      ]
+    },
+    "ops_get_dead_letter_records": {
+      "values": []
+    }
+  }
+}

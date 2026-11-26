@@ -1,0 +1,1 @@
+Return only the version 1 report JSON. Include every required field. Use only the evidence UUIDs that the application returned for this run. If evidence is missing, state the unknowns and return INSUFFICIENT_EVIDENCE. Do not invent a tool result, approval, recovery action or measurement.

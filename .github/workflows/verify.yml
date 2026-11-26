@@ -1,0 +1,24 @@
+name: Verify
+on:
+  pull_request:
+  push:
+permissions:
+  contents: read
+jobs:
+  local-verification:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: python3 scripts/validate-evaluation.py
+      - run: ./mvnw -B -ntp verify
+      - run: ./scripts/dev-up.sh --mode demo
+      - run: python3 scripts/seed-knowledge.py
+      - run: ./scripts/smoke.sh --mode demo
+      - run: ./scripts/evaluate.sh --mode demo --max-cases 5
+      - if: always()
+        run: ./scripts/dev-down.sh

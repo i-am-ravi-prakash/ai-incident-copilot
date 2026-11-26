@@ -1,0 +1,14 @@
+.git
+.idea
+.env
+.env.*
+.local
+**/target/**
+!incident-copilot-app/target/incident-copilot-app-0.1.0.jar
+!ops-mcp-server/target/ops-mcp-server-0.1.0.jar
+!payment-simulator/target/payment-simulator-0.1.0.jar
+**/__pycache__
+evaluation
+.aws
+.codex
+.agents

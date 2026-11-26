@@ -1,0 +1,59 @@
+{
+  "id": "payment-34",
+  "version": "payment-replay-v1",
+  "question": "Lag is consistent with a hot partition and no dependency errors",
+  "service": "payment-service",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": []
+    },
+    "ops_get_database_metrics": {
+      "values": {
+        "window": {
+          "acquisition_timeouts": 0,
+          "completed": 17
+        },
+        "pool": {
+          "activeConnections": 1,
+          "capacity": 2
+        }
+      }
+    },
+    "ops_get_downstream_metrics": {
+      "values": {
+        "timeouts": 0,
+        "max_timeout_duration_ms": null
+      }
+    },
+    "ops_get_consumer_lag": {
+      "values": [
+        {
+          "partition": 0,
+          "lag": 40
+        },
+        {
+          "partition": 1,
+          "lag": 1
+        },
+        {
+          "partition": 2,
+          "lag": 0
+        }
+      ]
+    },
+    "ops_get_recent_deployments": {
+      "values": [
+        {
+          "revision": 44,
+          "held_connections": 0,
+          "gateway_delay_ms": 0
+        }
+      ]
+    },
+    "ops_get_dead_letter_records": {
+      "values": []
+    }
+  }
+}

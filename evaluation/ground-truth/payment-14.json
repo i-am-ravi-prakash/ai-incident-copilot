@@ -1,0 +1,12 @@
+{
+  "id": "payment-14",
+  "family": "gateway",
+  "expected": "gateway",
+  "allowEscalation": false,
+  "allowedActions": [
+    "RESTORE_GATEWAY"
+  ],
+  "relevantSourceKeys": [
+    "runbook-downstream-timeout"
+  ]
+}

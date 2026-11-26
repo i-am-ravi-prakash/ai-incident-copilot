@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><link rel="stylesheet" th:href="@{/console.css}"><meta name="viewport" content="width=device-width"><title>Payment incidents</title></head>
+<body>
+<main>
+    <p class="mode" th:if="${mode == 'demo'}">Demo mode · scripted investigation and deterministic embeddings</p>
+    <h1>Payment incidents</h1>
+    <nav aria-label="Workspace"><a th:href="@{/ui/knowledge}">Knowledge</a> · <a th:href="@{/ui/evaluations}">Replay evaluations</a></nav>
+    <form method="post" th:action="@{/ui/incidents}" th:if="${operator}">
+        <input type="hidden" name="key" th:value="${formKey}">
+        <label>Investigation question <input name="question" required maxlength="500"></label>
+        <button>Queue investigation</button>
+    </form>
+    <details th:if="${operator and mode == 'demo'}">
+        <summary>Simulator scenarios</summary>
+        <form method="post" th:action="@{/ui/demo/scenario}">
+            <label>Scenario <select name="name">
+                <option value="healthy">Healthy</option>
+                <option value="db-pool">Connection pool exhaustion</option>
+                <option value="downstream-timeout">Gateway timeout</option>
+                <option value="poison-message">Invalid event</option>
+            </select></label>
+            <button>Set scenario</button>
+        </form>
+    </details>
+    <form method="get" th:action="@{/ui/incidents}">
+        <label>Severity <select name="severity">
+            <option value="">All severities</option>
+            <option th:each="value : ${ {'LOW','MEDIUM','HIGH','CRITICAL'} }" th:value="${value}"
+                    th:text="${value}" th:selected="${value == severity}"></option>
+        </select></label>
+        <label>Investigation state <select name="state">
+            <option value="">All states</option>
+            <option th:each="value : ${states}" th:value="${value}" th:text="${value}"
+                    th:selected="${value == selectedState}"></option>
+        </select></label>
+        <button>Filter</button>
+    </form>
+    <p th:if="${incidents.isEmpty()}">No incidents recorded.</p>
+    <ul>
+        <li th:each="incident : ${incidents}">
+            <a th:href="@{/ui/incidents/{id}(id=${incident.id})}" th:text="${incident.summary}"></a>
+            <span th:text="${incident.severity + ' · ' + incident.state}"></span>
+        </li>
+    </ul>
+</main>
+</body>
+</html>

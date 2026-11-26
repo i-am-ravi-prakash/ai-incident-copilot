@@ -1,0 +1,56 @@
+server:
+  port: ${PORT:8080}
+  address: ${BIND_ADDRESS:127.0.0.1}
+spring:
+  task:
+    scheduling:
+      pool:
+        size: 5
+  application:
+    name: incident-copilot-app
+  ai:
+    mcp:
+      client:
+        enabled: false
+  datasource:
+    url: ${COPILOT_DB_URL}
+    username: ${COPILOT_DB_USER}
+    password: ${COPILOT_DB_PASSWORD}
+    hikari:
+      schema: ${COPILOT_DB_SCHEMA:copilot_demo}
+  flyway:
+    default-schema: ${COPILOT_DB_SCHEMA:copilot_demo}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:9092}
+    consumer:
+      group-id: incident-intake-v1
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      ack-mode: record
+    producer:
+      properties:
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+  mvc:
+    problemdetails:
+      enabled: true
+logging:
+  structured:
+    format:
+      console: ecs
+
+springdoc:
+  api-docs:
+    path: /api/v1/openapi
+  paths-to-match: /api/v1/**
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true

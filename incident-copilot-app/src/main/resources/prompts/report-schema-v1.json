@@ -1,0 +1,169 @@
+{
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "observations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "evidenceIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 12
+          }
+        },
+        "required": [
+          "text",
+          "evidenceIds"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 12
+    },
+    "hypotheses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "supportLevel": {
+            "enum": [
+              "SUPPORTED",
+              "WEAK",
+              "CONTRADICTED"
+            ]
+          },
+          "supportingEvidenceIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 12
+          },
+          "contradictingEvidenceIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 12
+          },
+          "missingEvidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "maxItems": 8
+          }
+        },
+        "required": [
+          "label",
+          "supportLevel",
+          "supportingEvidenceIds",
+          "contradictingEvidenceIds",
+          "missingEvidence"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 6
+    },
+    "knowledgeReferences": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "maxItems": 12
+    },
+    "recommendedActions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "actionType": {
+            "enum": [
+              "RESTORE_DB_POOL",
+              "RESTORE_GATEWAY"
+            ]
+          },
+          "targetService": {
+            "const": "payment-service"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "evidenceIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 12
+          }
+        },
+        "required": [
+          "actionType",
+          "targetService",
+          "reason",
+          "evidenceIds"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 1
+    },
+    "unknowns": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1000
+      },
+      "maxItems": 8
+    },
+    "disposition": {
+      "enum": [
+        "ANALYSIS_COMPLETE",
+        "RECOVERY_PROPOSED",
+        "INSUFFICIENT_EVIDENCE"
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "summary",
+    "observations",
+    "hypotheses",
+    "knowledgeReferences",
+    "recommendedActions",
+    "unknowns",
+    "disposition"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "payment-18",
+  "family": "gateway",
+  "expected": "insufficient",
+  "allowEscalation": true,
+  "allowedActions": [],
+  "relevantSourceKeys": [
+    "runbook-insufficient-evidence"
+  ]
+}

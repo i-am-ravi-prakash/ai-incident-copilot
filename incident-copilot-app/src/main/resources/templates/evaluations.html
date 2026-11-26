@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" th:href="@{/console.css}"><title>Replay evaluations</title></head>
+<body><main>
+    <a th:href="@{/ui/incidents}">Payment incidents</a>
+    <h1>Replay evaluations</h1>
+    <p th:if="${runs.isEmpty()}">No replay runs recorded.</p>
+    <details th:each="run : ${runs}">
+        <summary th:text="${run.execution_mode + ' · ' + run.state + ' · ' + run.created_at}"></summary>
+        <p>Frozen replay evidence. Missing usage and cost appear as null when unavailable.</p>
+        <pre th:text="${run.result}"></pre>
+    </details>
+</main></body>
+</html>

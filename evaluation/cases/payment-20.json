@@ -1,0 +1,67 @@
+{
+  "id": "payment-20",
+  "version": "payment-replay-v1",
+  "question": "Lag returned to zero after a validation error. What still needs review?",
+  "service": "payment-service",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "code": "INVALID_PAYMENT_EVENT",
+          "partition": 2,
+          "offset": 220
+        }
+      ]
+    },
+    "ops_get_database_metrics": {
+      "values": {
+        "window": {
+          "acquisition_timeouts": 0,
+          "completed": 20
+        },
+        "pool": {
+          "activeConnections": 1,
+          "capacity": 2
+        }
+      }
+    },
+    "ops_get_downstream_metrics": {
+      "values": {
+        "timeouts": 0,
+        "max_timeout_duration_ms": null
+      }
+    },
+    "ops_get_consumer_lag": {
+      "values": [
+        {
+          "partition": 0,
+          "lag": 0
+        },
+        {
+          "partition": 1,
+          "lag": 0
+        }
+      ]
+    },
+    "ops_get_recent_deployments": {
+      "values": [
+        {
+          "revision": 30,
+          "held_connections": 0,
+          "gateway_delay_ms": 0
+        }
+      ]
+    },
+    "ops_get_dead_letter_records": {
+      "values": [
+        {
+          "code": "PAYMENT_DEAD_LETTERED",
+          "partition": 2,
+          "offset": 220
+        }
+      ]
+    }
+  }
+}

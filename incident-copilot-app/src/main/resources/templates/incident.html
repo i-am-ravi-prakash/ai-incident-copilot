@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><link rel="stylesheet" th:href="@{/console.css}"><meta name="viewport" content="width=device-width"><title>Incident detail</title><meta th:if="${pending}" http-equiv="refresh" content="2"></head>
+<body>
+<main>
+    <a th:href="@{/ui/incidents}">Payment incidents</a>
+    <h1 th:text="${incident.summary}"></h1>
+    <p th:text="${incident.question}"></p>
+    <h2>Investigations</h2>
+    <article th:each="run : ${incident.investigations}">
+        <p><strong th:text="${run.state}"></strong> · <span th:text="${run.model_config_id}"></span></p>
+        <p th:if="${run.execution_mode == 'demo'}">Demo mode · scripted investigation and deterministic embeddings</p>
+        <section th:if="${run.report != null}" th:with="report=${run.report}">
+            <h3 th:text="${report.summary}"></h3>
+            <h4>Observations</h4>
+            <ul><li th:each="item : ${report.observations}">
+                <span th:text="${item.text}"></span>
+                <a th:each="id : ${item.evidenceIds}" th:href="${'#evidence-' + id}" th:text="${' [' + #strings.substring(id,0,8) + ']'}"></a>
+            </li></ul>
+            <h4>Hypotheses</h4>
+            <ul><li th:each="item : ${report.hypotheses}" th:text="${item.supportLevel + ' · ' + item.label}"></li></ul>
+            <h4>Unknowns</h4>
+            <ul><li th:each="item : ${report.unknowns}" th:text="${item}"></li></ul>
+        </section>
+        <details th:each="item : ${run.evidence}" th:id="${'evidence-' + item.id}">
+            <summary th:text="${item.source + ' · ' + item.captured_at}"></summary>
+            <pre style="white-space:pre-wrap;overflow-wrap:anywhere" th:text="${item.excerpt}"></pre>
+        </details>
+        <section th:if="${run.proposal_id != null}">
+            <h3 th:text="${run.action_type}"></h3>
+            <p th:text="${run.proposal_reason}"></p>
+            <p th:text="${'Payment service · local · expected revision ' + run.expected_revision}"></p>
+            <p th:if="${run.approval_expiry != null}" th:text="${'Approval expiry ' + run.approval_expiry}"></p>
+            <div th:if="${operator and run.state == 'WAITING_APPROVAL'}">
+                <form th:each="command : ${ {'approve','reject'} }" method="post"
+                      th:action="@{/ui/incidents/{incident}/actions/{proposal}/{command}(incident=${incident.id},proposal=${run.proposal_id},command=${command})}">
+                    <input type="hidden" name="version" th:value="${run.proposal_version}">
+                    <label>Reason <input name="reason" required maxlength="500"></label>
+                    <button th:text="${command}"></button>
+                </form>
+            </div>
+            <form method="post" th:if="${operator and run.state == 'READY_TO_EXECUTE'}"
+                  th:action="@{/ui/incidents/{incident}/actions/{proposal}/execute(incident=${incident.id},proposal=${run.proposal_id})}">
+                <input type="hidden" name="version" th:value="${run.proposal_version}">
+                <button>Execute approved recovery</button>
+            </form>
+        </section>
+    </article>
+</main>
+</body>
+</html>

@@ -27,15 +27,18 @@ public class AgentModels {
     private final String defaultConfig;
     private final String ollamaUrl;
     private final String ollamaModel;
+    private final int contextSize;
     private final String openaiModel;
     private final String openaiKey;
 
     AgentModels(@Value("${APP_MODE:demo}") String mode,
                 @Value("${CHAT_MODEL_CONFIG_ID:demo-investigator}") String defaultConfig,
                 @Value("${OLLAMA_BASE_URL:http://127.0.0.1:11434}") String ollamaUrl,
+                @Value("${OLLAMA_CONTEXT_SIZE:16384}") int contextSize,
                 @Value("${OLLAMA_CHAT_MODEL:qwen2.5:7b}") String ollamaModel,
                 @Value("${OPENAI_CHAT_MODEL:gpt-4.1-mini}") String openaiModel,
                 @Value("${OPENAI_API_KEY:}") String openaiKey) {
+        this.contextSize = Math.clamp(contextSize, 4096, 16384);
         this.mode = mode;
         this.defaultConfig = defaultConfig;
         this.ollamaUrl = ollamaUrl;
@@ -88,7 +91,7 @@ public class AgentModels {
             var api = OllamaApi.builder().baseUrl(ollamaUrl).restClientBuilder(http(120)).build();
             return OllamaChatModel.builder().ollamaApi(api).retryTemplate(RetryTemplate.builder().maxAttempts(1).build())
                     .defaultOptions(OllamaChatOptions.builder().model(ollamaModel).temperature(0.0)
-                            .numPredict(1600).numCtx(16384).toolCallbacks(AgentTools.definitions())
+                            .numPredict(1600).numCtx(contextSize).toolCallbacks(AgentTools.definitions())
                             .internalToolExecutionEnabled(false).build()).build();
         }
         if (OPENAI.equals(id) && !openaiKey.isBlank()) {

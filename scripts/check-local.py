@@ -48,7 +48,7 @@ def call(base, path, token=None, payload=None, key=None):
         headers["Content-Type"] = "application/json"
     req = Request(base + path, headers=headers,
                   data=None if payload is None else json.dumps(payload).encode())
-    with urlopen(req, timeout=15) as response:
+    with urlopen(req, timeout=60 if args.command == "smoke" and args.mode == "live" else 15) as response:
         body = response.read()
         return json.loads(body) if body else {}
 

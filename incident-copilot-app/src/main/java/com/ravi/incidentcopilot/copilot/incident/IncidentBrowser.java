@@ -48,6 +48,33 @@ class IncidentBrowser {
         return "incidents";
     }
 
+    @GetMapping("/ui/observability")
+    String observability(Model model) {
+        String mode = models.mode();
+        model.addAttribute("mode", mode);
+        model.addAttribute("states", db.queryForList("""
+                SELECT state, count(*) AS total FROM investigations
+                WHERE execution_mode=? AND created_at >= now()-interval '24 hours'
+                GROUP BY state ORDER BY total DESC, state
+                """, mode));
+        model.addAttribute("steps", db.queryForList("""
+                SELECT s.kind,s.name,count(*) AS total,
+                       count(*) FILTER (WHERE s.status='FAILED') AS failures,
+                       count(*) FILTER (WHERE s.status='REUSED') AS reused,
+                       percentile_disc(0.95) WITHIN GROUP (ORDER BY s.duration_ms)
+                           FILTER (WHERE s.status='COMPLETE') AS p95
+                FROM investigation_steps s JOIN investigations i ON i.id=s.investigation_id
+                WHERE i.execution_mode=? AND s.created_at >= now()-interval '24 hours'
+                GROUP BY s.kind,s.name ORDER BY failures DESC,total DESC,s.name LIMIT 30
+                """, mode));
+        model.addAttribute("recent", db.queryForList("""
+                SELECT id,incident_id,state,model_turns,tool_calls,error_code FROM investigations
+                WHERE execution_mode=? AND created_at >= now()-interval '24 hours'
+                ORDER BY created_at DESC LIMIT 10
+                """, mode));
+        return "observability";
+    }
+
     @GetMapping("/ui/incidents/{id}")
     @SuppressWarnings("unchecked")
     String detail(@PathVariable UUID id, Model model, jakarta.servlet.http.HttpServletRequest request) throws java.io.IOException {

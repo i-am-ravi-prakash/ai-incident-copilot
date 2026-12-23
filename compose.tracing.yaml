@@ -1,0 +1,36 @@
+x-agent: &agent
+  JAVA_TOOL_OPTIONS: "-javaagent:/opt/otel.jar"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_LOGS_EXPORTER: none
+  OTEL_METRICS_EXPORTER: none
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_INSTRUMENTATION_JDBC_ENABLED: "false"
+  OTEL_INSTRUMENTATION_SPRING_SCHEDULING_ENABLED: "false"
+  OTEL_INSTRUMENTATION_COMMON_DEFAULT_ENABLED: "true"
+  OTEL_INSTRUMENTATION_METHODS_INCLUDE: "com.ravi.incidentcopilot.copilot.agent.AgentWorker[nativeChat,scripted,invoke];com.ravi.incidentcopilot.copilot.remediation.RecoveryWorker[baseline,reconcile,verify]"
+x-mount: &mount
+  - ./.local/opentelemetry-javaagent-2.15.0.jar:/opt/otel.jar:ro
+services:
+  jaeger:
+    image: jaegertracing/all-in-one:1.68.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+      MEMORY_MAX_TRACES: "2000"
+    ports:
+      - "127.0.0.1:${JAEGER_PORT:-16686}:16686"
+  incident-copilot-app:
+    volumes: *mount
+    environment:
+      <<: *agent
+      OTEL_SERVICE_NAME: incident-copilot-app
+  ops-mcp-server:
+    volumes: *mount
+    environment:
+      <<: *agent
+      OTEL_SERVICE_NAME: ops-mcp-server
+  payment-simulator:
+    volumes: *mount
+    environment:
+      <<: *agent
+      OTEL_SERVICE_NAME: payment-simulator

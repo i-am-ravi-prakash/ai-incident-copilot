@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+    <title>Investigation health</title><link rel="stylesheet" th:href="@{/console.css}"></head>
+<body><main>
+<nav><a th:href="@{/ui/incidents}">Payment incidents</a> / Observability</nav>
+<p class="mode" th:if="${mode == 'demo'}">Demo mode · scripted investigation and deterministic embeddings</p>
+<h1>Investigation health</h1>
+<p>Last 24 hours · <strong th:text="${mode}"></strong> · Refresh to update</p>
+<h2>Investigations by current state</h2>
+<p th:if="${states.isEmpty()}">No investigations started in this window.</p>
+<div class="counts"><article th:each="row : ${states}">
+    <strong th:text="${row.total}"></strong><span th:text="${row.state}"></span>
+</article></div>
+<h2>Model and tool steps</h2>
+<p>Recorded steps by start of the reporting window. P95 includes completed calls only. Cached results count as reuse.</p>
+<div class="scroll"><table>
+<thead><tr><th>Kind</th><th>Name</th><th>Steps</th><th>Failed</th><th>Reused</th><th>P95 (ms)</th></tr></thead>
+<tbody><tr th:each="row : ${steps}">
+    <td th:text="${row.kind}"></td><td th:text="${row.name}"></td><td th:text="${row.total}"></td>
+    <td th:text="${row.failures}"></td><td th:text="${row.reused}"></td><td th:text="${row.p95 ?: '—'}"></td>
+</tr></tbody></table></div>
+<h2>Recent investigations</h2>
+<div class="scroll"><table>
+<thead><tr><th>Open incident</th><th>State</th><th>Model turns</th><th>Tool calls</th><th>Error</th></tr></thead>
+<tbody><tr th:each="row : ${recent}">
+    <td><a th:href="@{/ui/incidents/{id}(id=${row.incident_id})}" th:text="${row.id}"></a></td>
+    <td th:text="${row.state}"></td><td th:text="${row.model_turns}"></td>
+    <td th:text="${row.tool_calls}"></td><td th:text="${row.error_code ?: '—'}"></td>
+</tr></tbody></table></div>
+</main></body></html>

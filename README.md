@@ -6,7 +6,7 @@ A model can recommend a recovery action. Application rules check the evidence, a
 
 **Java 21 · Spring Boot · Spring AI · Apache Kafka · PostgreSQL · pgvector · Docker Compose**
 
-**Validation status** — The local demo uses scripted reasoning and deterministic vectors. Live Ollama and OpenAI chat adapters are implemented. Local Ollama embeddings were tested on 40 frozen retrieval questions. Chat quality remains unverified.
+**Validation status** — The local demo uses scripted reasoning and deterministic vectors. Live Ollama and OpenAI chat adapters are implemented. Local Ollama embeddings were tested on 40 frozen retrieval questions. A [native M1 live investigation](docs/EVALUATION.md#native-mac-validation) passed the smoke check. Chat quality remains unmeasured.
 
 [Run the demo](#quick-start) · [Follow an incident](#example-investigation) · [Inspect the evaluation](#evaluation-results) · [Browse the API](docs/API.md)
 
@@ -91,6 +91,18 @@ Try the other scenarios one at a time.
 
 Stop with `./scripts/dev-down.sh` to preserve local data. See [demo troubleshooting and port overrides](docs/DEMO.md).
 
+## Live on an 8 GB Apple Silicon Mac
+
+Start Docker Desktop, install Java 21 and Python 3, then run this from the checkout root.
+
+```bash
+./scripts/mac-live.sh
+```
+
+This switches the current Compose project to live mode. It preserves volumes, runs Qwen 2.5 1.5B and Nomic embeddings on native Ollama, seeds the 21 documents and submits a real investigation. It requires no hosted API key. If the CLI is missing, the script downloads and verifies the pinned macOS binary under `.local/`. Allow about 1.3 GB for the two models on first use.
+
+Look for `Local smoke checks passed.` and the printed investigation ID. Open the [incident console](http://127.0.0.1:8080/ui/incidents) and inspect the matching report and tool evidence. Use `./scripts/mac-stop.sh` to stop the stack and the native process started by the launcher. See [Mac setup and troubleshooting](docs/development/SETUP.md#apple-silicon-with-8-gb).
+
 ## Demo vs. live mode
 
 | Component | Demo | Live |
@@ -100,7 +112,7 @@ Stop with `./scripts/dev-down.sh` to preserve local data. See [demo troubleshoot
 | Workload | Local synthetic payments | Local synthetic payments |
 | Telemetry | Local MCP server | Local MCP server |
 
-For live mode, start Ollama and run `./scripts/prepare-models.sh`. Follow the [model configuration instructions](docs/development/SETUP.md#live-configuration) for the embedding digest, URL and chat provider. Even hosted chat uses local Ollama embeddings. Seed the live collection separately.
+For manual live configuration, start Ollama and run `./scripts/prepare-models.sh`. Follow the [model configuration instructions](docs/development/SETUP.md#live-configuration) for the embedding digest, URL and chat provider. Even hosted chat uses local Ollama embeddings. Seed the live collection separately.
 
 ## Agent and MCP tools
 

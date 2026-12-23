@@ -12,7 +12,7 @@ Springdoc OpenAPI 2.10.1 provides the authenticated OpenAPI endpoint. [Springdoc
 
 The runtime image uses Eclipse Temurin `21.0.11_10-jre` (multi-platform manifest `sha256:c8e00005c840f4e15a98dee36caf8b7be1e385350d63f4eb4a91e465bffa98a1`, resolved locally). The host Maven Wrapper builds the three jars once before Compose assembles the runtime images. This avoids rebuilding the reactor separately in each container build.
 
-The default local chat candidate is `qwen2.5:7b`. Ollama marks the tag as tool-capable and reports a 4.7 GB artifact. The default hosted candidate is `gpt-4.1-mini`. Provider documentation describes function calling. The code registers both candidates; application-level native calls and structured-report capability have yet to be measured. [Ollama model tag](https://ollama.com/library/qwen2.5:7b) [OpenAI model reference](https://developers.openai.com/api/docs/models/gpt-4.1-mini)
+The generic local chat candidate is `qwen2.5:7b`. Ollama marks the tag as tool-capable and reports a 4.7 GB artifact. The default hosted candidate is `gpt-4.1-mini`. Provider documentation describes function calling. The code registers both candidates; application-level native calls and structured-report capability have yet to be measured. [Ollama model tag](https://ollama.com/library/qwen2.5:7b) [OpenAI model reference](https://developers.openai.com/api/docs/models/gpt-4.1-mini)
 
 Local image digests observed on 2026-11-26
 
@@ -21,4 +21,4 @@ Local image digests observed on 2026-11-26
 | pgvector/pgvector:0.8.1-pg17 | `sha256:3e8b3adfd27b5707128f60956f62a793c3c9326ea8cfaf0eab7adccb5d700b21` |
 | apache/kafka:3.9.1 | `sha256:4ceccc577f03f51f6af8dbfda55194d0d892f4fa7913ffbded567ce3895622ed` |
 
-The optional Ollama profile pins `ollama/ollama:0.13.5`. The profile was checked for Compose configuration syntax. Pull and inference checks remain pending. [Ollama release](https://github.com/ollama/ollama/releases/tag/v0.13.5)
+The optional Ollama profile pins `ollama/ollama:0.13.5`. The CPU-only container served real embeddings but failed the end-to-end chat check on an 8 GB M1. The [Mac launcher](development/SETUP.md#apple-silicon-with-8-gb) uses native Metal with Qwen 2.5 1.5B and a 4096-token context. [Ollama release](https://github.com/ollama/ollama/releases/tag/v0.13.5)

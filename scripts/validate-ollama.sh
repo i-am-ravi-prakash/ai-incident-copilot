@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
-# Requires a running Compose ollama service with both models pulled.
+# Validate a running Compose or native Ollama service with both models pulled.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export OLLAMA_CHAT_MODEL=${OLLAMA_CHAT_MODEL:-qwen2.5:7b}
 export OLLAMA_EMBEDDING_MODEL=nomic-embed-text:v1.5
-export OLLAMA_BASE_URL=http://ollama:11434
 export OPENAI_API_KEY=
-endpoint=$(docker compose --profile ollama port ollama 11434)
+if [[ ${1:-} == --native ]]; then
+    endpoint="127.0.0.1:${OLLAMA_PORT:-11435}"
+    export OLLAMA_BASE_URL="http://host.docker.internal:${OLLAMA_PORT:-11435}"
+else
+    export OLLAMA_BASE_URL=http://ollama:11434
+    endpoint=$(docker compose --profile ollama port ollama 11434)
+fi
 EMBEDDING_MODEL_DIGEST=$(python3 - "$endpoint" <<'PY'
 import json, math, os, sys
 from urllib.request import urlopen

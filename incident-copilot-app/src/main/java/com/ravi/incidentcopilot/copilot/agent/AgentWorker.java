@@ -124,6 +124,8 @@ class AgentWorker {
                 Report report = AgentModels.DEMO.equals(run.config()) ? scripted(run) : nativeChat(run);
                 validateEvidence(run, report);
                 finish(run, report, null);
+            } catch (ModelFailure failure) {
+                finish(run, Report.insufficient("The chat provider failed. Inspect the model step."), failure.getMessage());
             } catch (BudgetExceeded budget) {
                 finish(run, Report.insufficient("The persisted investigation budget was exhausted."), "BUDGET_EXHAUSTED");
             } catch (RuntimeException | IOException failure) {
@@ -174,7 +176,15 @@ class AgentWorker {
                 throw new BudgetExceeded();
             }
             long start = System.nanoTime();
-            var response = AgentModels.call(model, messages);
+            org.springframework.ai.chat.model.ChatResponse response;
+            try {
+                response = AgentModels.call(model, messages);
+            } catch (RuntimeException failure) {
+                String code = modelError(failure);
+                step(run, number, "MODEL", "FAILED", models.provider(run.config()),
+                        encode(Map.of("error", code)), start);
+                throw new ModelFailure(code);
+            }
             if (Instant.now().isAfter(run.deadline())) {
                 throw new BudgetExceeded();
             }
@@ -381,6 +391,21 @@ class AgentWorker {
         } catch (NoSuchAlgorithmException error) {
             throw new IllegalStateException("SHA-256 unavailable");
         }
+    }
+
+    static String modelError(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof java.net.SocketTimeoutException) return "MODEL_TIMEOUT";
+            if (cause instanceof java.net.ConnectException || cause instanceof java.net.UnknownHostException)
+                return "MODEL_UNREACHABLE";
+            if (cause instanceof org.springframework.web.client.RestClientResponseException response)
+                return "MODEL_HTTP_" + response.getStatusCode().value();
+        }
+        return "MODEL_REQUEST_FAILED";
+    }
+
+    private static final class ModelFailure extends RuntimeException {
+        ModelFailure(String code) { super(code); }
     }
 
     private static class BudgetExceeded extends RuntimeException {}

@@ -79,7 +79,7 @@ class ReplayEvaluation {
                 report = output.report();
                 tokens = output.tokens();
             }
-            report.validate(replay.sources);
+            report.validateEvidence(replay.sources, replay.evidence);
         } catch (RuntimeException | IOException error) {
             report = null;
             failure = "EVALUATION_DEPENDENCY_OR_OUTPUT_FAILED";

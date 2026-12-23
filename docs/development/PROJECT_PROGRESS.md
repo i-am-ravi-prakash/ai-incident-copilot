@@ -165,3 +165,7 @@ Moved historical records to docs/development, separated personal study notes, re
 
 ### Independent recovery policy
 - Extracted RecoveryPolicy and Captured so authorizing live proposals no longer constructs a demo report. Invalid capacities and out-of-range revisions fail closed. `git diff --check` passed. Recheck against the 40 frozen cases with the citation tests.
+
+### Citation checks
+- Action citations must independently establish the policy decision. Reject repeated references and overlapping support and contradiction. Added a valid-ID counterexample with an unsaturated pool. `git diff --check` passed.
+- `python3 scripts/score-retrieval.py` on 40 demo questions returned Recall@6 of 0.325 semantic, 0.425 lexical, 0.325 strict hybrid and 0.400 relaxed hybrid. Live comparison pending.

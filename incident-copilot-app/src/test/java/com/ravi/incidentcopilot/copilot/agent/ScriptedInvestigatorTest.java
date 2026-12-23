@@ -26,7 +26,15 @@ class ScriptedInvestigatorTest {
                 .extracting(Report.Action::actionType).isEqualTo(Report.Recovery.RESTORE_DB_POOL);
         var scope = new LinkedHashMap<UUID, String>();
         data.forEach((name, item) -> scope.put(item.id(), name));
-        report.validate(scope);
+        var values = new LinkedHashMap<UUID, com.fasterxml.jackson.databind.JsonNode>();
+        data.values().forEach(item -> values.put(item.id(), item.data()));
+        report.validateEvidence(scope, values);
+        var metric = data.get("ops_get_database_metrics");
+        values.put(metric.id(), json.readTree("""
+                {"values":{"window":{"acquisition_timeouts":3},"pool":{"activeConnections":1,"capacity":2}}}
+                """));
+        assertThatThrownBy(() -> report.validateEvidence(scope, values))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> report.validate(Map.of())).isInstanceOf(IllegalArgumentException.class);
 
         data.put("ops_search_logs", capture("""

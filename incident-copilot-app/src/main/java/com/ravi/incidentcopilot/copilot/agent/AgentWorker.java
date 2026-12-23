@@ -122,7 +122,7 @@ class AgentWorker {
             active.put(run.id(), run);
             try (var trace = MDC.putCloseable("traceId", run.id().toString())) {
                 Report report = AgentModels.DEMO.equals(run.config()) ? scripted(run) : nativeChat(run);
-                report.validate(sources(run));
+                validateEvidence(run, report);
                 finish(run, report, null);
             } catch (BudgetExceeded budget) {
                 finish(run, Report.insufficient("The persisted investigation budget was exhausted."), "BUDGET_EXHAUSTED");
@@ -207,7 +207,7 @@ class AgentWorker {
                 }
                 var report = json.readerFor(Report.class).with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                         .<Report>readValue(output.getText());
-                report.validate(sources(run));
+                validateEvidence(run, report);
                 return report;
             } catch (RuntimeException | IOException invalid) {
                 if (repaired) {
@@ -315,12 +315,15 @@ class AgentWorker {
         }
     }
 
-    private Map<UUID, String> sources(Run run) {
-        var result = new HashMap<UUID, String>();
-        db.query("SELECT id,source FROM evidence_items WHERE investigation_id=?", row -> {
-            result.put(row.getObject(1, UUID.class), row.getString(2));
+    private void validateEvidence(Run run, Report report) {
+        var sources = new HashMap<UUID, String>();
+        var data = new HashMap<UUID, JsonNode>();
+        db.query("SELECT id,source,excerpt::text FROM evidence_items WHERE investigation_id=?", row -> {
+            UUID id = row.getObject(1, UUID.class);
+            sources.put(id, row.getString(2));
+            data.put(id, captured(id, row.getString(3)).data());
         }, run.id());
-        return result;
+        report.validateEvidence(sources, data);
     }
 
     private void finish(Run run, Report report, String error) {
@@ -358,7 +361,8 @@ class AgentWorker {
         }, run.id());
         var proposal = report.recommendedActions().getFirst();
         return RecoveryPolicy.evaluate(checks)
-                .filter(decision -> decision.action() == proposal.actionType())
+                .filter(decision -> decision.action() == proposal.actionType()
+                        && proposal.evidenceIds().containsAll(decision.evidence()))
                 .map(RecoveryPolicy.Decision::revision).orElse(null);
     }
 

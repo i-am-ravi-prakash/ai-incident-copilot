@@ -106,6 +106,14 @@ def investigate(question, start=None):
     assert current["error_code"] is None, current["error_code"]
     report = call(copilot, path + "/report", viewer)
     evidence = call(copilot, path + "/evidence", viewer)
+    if current["execution_mode"] == "live":
+        print(f"Live run {run}: {current['chat_model']}, {current['model_turns']} turns, "
+              f"{len(evidence)} evidence items, {current['state']}")
+        if current["model_turns"] < 2 or not report["observations"]:
+            raise RuntimeError("No evidence-backed live report after native tool use")
+        operational = {item["id"] for item in evidence if item["source"].startswith("ops_")}
+        if not any(operational.intersection(obs["evidenceIds"]) for obs in report["observations"]):
+            raise RuntimeError("Live observations did not cite operational evidence")
     captured_ids = {row["id"] for row in evidence}
     for observation in report["observations"]:
         assert set(observation["evidenceIds"]) <= captured_ids

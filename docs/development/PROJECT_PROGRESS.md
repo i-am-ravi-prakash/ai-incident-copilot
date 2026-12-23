@@ -156,3 +156,6 @@ Moved historical records to docs/development, separated personal study notes, re
 - `./mvnw verify -DskipITs` passed with 11 tests and no skips.
 - `git diff --cached --check` passed. A temporary link and XML check validated 41 relative links and the SVG.
 - Next step is to run full verification with Docker available. No fresh Compose or model runs were performed for this change.
+
+### Live model gate
+- `bash -n scripts/validate-ollama.sh` and `python3 -m py_compile scripts/check-local.py` passed. The new probe distinguishes a valid live observation from a fallback report. Local Ollama image preparation started. Model and retrieval results are pending.

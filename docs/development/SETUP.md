@@ -23,3 +23,5 @@ Set `OLLAMA_CHAT_MODEL` for the local chat model. For hosted chat, provide an ap
 ## Containerized Ollama
 
 An opt-in Linux container profile supplies Ollama if no native runtime is available. Run `./scripts/setup.sh`, then `docker compose --profile ollama up -d ollama`, and use `docker compose exec ollama ollama pull qwen2.5:7b` and `docker compose exec ollama ollama pull nomic-embed-text:v1.5`. Set `OLLAMA_BASE_URL=http://ollama:11434` for the copilot container. Native Ollama can use macOS acceleration. The container profile has no GPU mapping, so verify local inference latency and adjust the model for your hardware.
+
+After pulling both models into the Compose service, run `./scripts/validate-ollama.sh`. Set `OLLAMA_CHAT_MODEL` to the exact installed tag for a smaller model. The script reads the served model digests, probes for a finite nonzero 768-dimensional vector, starts the application in live mode, seeds the collection and requires a model observation citing MCP evidence. A fallback report fails this check. This probe does not score factual accuracy or invoke a recovery action.

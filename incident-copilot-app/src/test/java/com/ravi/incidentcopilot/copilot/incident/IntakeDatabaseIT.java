@@ -217,6 +217,51 @@ class IntakeDatabaseIT {
         });
     }
 
+    @Test
+    void approvalAndRejectionCannotBothWin() throws Exception {
+        UUID id = proposal();
+        var start = new java.util.concurrent.CyclicBarrier(2);
+        try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var approve = executor.submit(() -> decideOnce(id, true, start));
+            var reject = executor.submit(() -> decideOnce(id, false, start));
+            assertThat(approve.get(15, TimeUnit.SECONDS)).isNotEqualTo(reject.get(15, TimeUnit.SECONDS));
+        }
+        assertThat(db.queryForObject("SELECT count(*) FROM approvals WHERE proposal_id=?", Integer.class, id))
+                .isEqualTo(1);
+    }
+
+    private boolean decideOnce(UUID id, boolean approve, java.util.concurrent.CyclicBarrier start) throws Exception {
+        start.await(5, TimeUnit.SECONDS);
+        try {
+            recovery.decide(id, new RecoveryService.Decision(1, "Concurrent decision"),
+                    "operator", "decision-" + id + approve, approve);
+            return true;
+        } catch (org.springframework.web.server.ResponseStatusException conflict) {
+            assertThat(conflict.getStatusCode().value()).isEqualTo(409);
+            return false;
+        }
+    }
+
+    @Test
+    void conflictingRemoteHashCannotAdvanceToVerification() {
+        UUID id = proposal();
+        recovery.decide(id, new RecoveryService.Decision(1, "Reviewed"), "operator", "hash-approval", true);
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        UUID operation = tx.execute(status -> {
+            UUID key = recovery.queue(id, new RecoveryService.Execute(1), "operator", "hash-execute");
+            ACCEPTED.put(key, "unrelated-request");
+            db.update("UPDATE action_executions SET phase='REMOTE',baseline='{}'::jsonb WHERE id=?", key);
+            return key;
+        });
+        try {
+            await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
+                    assertThat(recovery.execution(operation)).containsEntry("phase", "REMOTE")
+                            .containsEntry("failure_code", "INVALID_REMOTE_RESULT"));
+        } finally {
+            db.update("UPDATE action_executions SET next_attempt_at=now()+interval '1 day' WHERE id=?", operation);
+        }
+    }
+
     private UUID proposal() {
         UUID incident = UUID.randomUUID();
         UUID run = UUID.randomUUID();

@@ -14,7 +14,10 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
-import org.junit.jupiter.api.AfterAll;
+import org.springframework.beans.factory.DisposableBean;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.test.annotation.DirtiesContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -30,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 class IntakeDatabaseIT {
     private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(
@@ -99,13 +103,19 @@ class IntakeDatabaseIT {
         registry.add("UI_OPERATOR_PASSWORD", () -> "test-ui-operator");
     }
 
-    @AfterAll
-    static void close() {
-        if (remoteSimulator != null) {
-            remoteSimulator.stop(0);
+    // Close external dependencies only after Spring has stopped scheduled work and Kafka listeners.
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Teardown {
+        @Bean
+        DisposableBean testInfrastructure() {
+            return () -> {
+                if (remoteSimulator != null) {
+                    remoteSimulator.stop(0);
+                }
+                KAFKA.stop();
+                POSTGRES.stop();
+            };
         }
-        KAFKA.stop();
-        POSTGRES.stop();
     }
 
     @Test

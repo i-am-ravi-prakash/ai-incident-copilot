@@ -162,3 +162,6 @@ Moved historical records to docs/development, separated personal study notes, re
 
 ### Retrieval comparison
 - Baseline `./mvnw verify` passed with Docker running. Added strict and relaxed comparisons, a lexical baseline and guard tests for explicit search operators. Run `python3 scripts/score-retrieval.py` after seeding.
+
+### Independent recovery policy
+- Extracted RecoveryPolicy and Captured so authorizing live proposals no longer constructs a demo report. Invalid capacities and out-of-range revisions fail closed. `git diff --check` passed. Recheck against the 40 frozen cases with the citation tests.

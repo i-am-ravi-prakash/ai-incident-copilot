@@ -13,7 +13,7 @@ class ScriptedInvestigatorTest {
 
     @Test
     void pooledConnectionFaultNeedsConsistentObservedEvidence() throws Exception {
-        var data = new LinkedHashMap<String, ScriptedInvestigator.Captured>();
+        var data = new LinkedHashMap<String, Captured>();
         data.put("ops_search_logs", capture("{\"values\":[{\"code\":\"DB_CONNECTION_ACQUIRE_TIMEOUT\"}]}"));
         data.put("ops_get_database_metrics", capture("""
                 {"values":{"window":{"acquisition_timeouts":3},"pool":{"activeConnections":2,"capacity":2}}}
@@ -43,7 +43,7 @@ class ScriptedInvestigatorTest {
         assertThat(ScriptedInvestigator.report(Map.of("ops_search_logs", captured)).recommendedActions()).isEmpty();
     }
 
-    private ScriptedInvestigator.Captured capture(String payload) throws Exception {
-        return new ScriptedInvestigator.Captured(UUID.randomUUID(), json.readTree(payload));
+    private Captured capture(String payload) throws Exception {
+        return new Captured(UUID.randomUUID(), json.readTree(payload));
     }
 }

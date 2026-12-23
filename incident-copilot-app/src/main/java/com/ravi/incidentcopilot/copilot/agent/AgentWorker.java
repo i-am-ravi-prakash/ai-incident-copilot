@@ -74,7 +74,7 @@ class AgentWorker {
     }
 
     record Run(UUID id, long fence, String config, String question, Instant start, Instant end, Instant deadline) {}
-    record ToolResult(JsonNode response, ScriptedInvestigator.Captured captured) {}
+    record ToolResult(JsonNode response, Captured captured) {}
 
     @Scheduled(fixedDelay = 750)
     void dispatch() {
@@ -136,7 +136,7 @@ class AgentWorker {
     }
 
     private Report scripted(Run run) {
-        var checks = new LinkedHashMap<String, ScriptedInvestigator.Captured>();
+        var checks = new LinkedHashMap<String, Captured>();
         for (String name : ScriptedInvestigator.CHECKS) {
             var result = invoke(run, name, "{}");
             if (result.captured() != null) {
@@ -255,7 +255,7 @@ class AgentWorker {
                 throw new BudgetExceeded();
             }
             step(run, step, "TOOL", "COMPLETE", name, encode(Map.of("evidenceId", id)), started);
-            return response(new ScriptedInvestigator.Captured(id, data));
+            return response(new Captured(id, data));
         } catch (BudgetExceeded expired) {
             throw expired;
         } catch (RuntimeException | IOException unavailable) {
@@ -303,13 +303,13 @@ class AgentWorker {
         });
     }
 
-    private ToolResult response(ScriptedInvestigator.Captured item) {
+    private ToolResult response(Captured item) {
         return new ToolResult(json.valueToTree(Map.of("evidenceId", item.id(), "data", item.data())), item);
     }
 
-    private ScriptedInvestigator.Captured captured(UUID id, String data) {
+    private Captured captured(UUID id, String data) {
         try {
-            return new ScriptedInvestigator.Captured(id, json.readTree(data));
+            return new Captured(id, json.readTree(data));
         } catch (IOException error) {
             throw new IllegalStateException("Invalid stored evidence", error);
         }
@@ -349,18 +349,17 @@ class AgentWorker {
         if (report.disposition() != Report.Disposition.RECOVERY_PROPOSED) {
             return null;
         }
-        var checks = new HashMap<String, ScriptedInvestigator.Captured>();
+        var checks = new HashMap<String, Captured>();
         db.query("""
                 SELECT id,source,excerpt::text FROM evidence_items
                 WHERE investigation_id=? ORDER BY captured_at
                 """, row -> {
             checks.put(row.getString(2), captured(row.getObject(1, UUID.class), row.getString(3)));
         }, run.id());
-        var supported = ScriptedInvestigator.report(checks).recommendedActions();
-        if (supported.isEmpty() || supported.getFirst().actionType() != report.recommendedActions().getFirst().actionType()) {
-            return null;
-        }
-        return checks.get("ops_get_recent_deployments").data().at("/values/0/revision").asLong();
+        var proposal = report.recommendedActions().getFirst();
+        return RecoveryPolicy.evaluate(checks)
+                .filter(decision -> decision.action() == proposal.actionType())
+                .map(RecoveryPolicy.Decision::revision).orElse(null);
     }
 
     private String encode(Object value) {

@@ -62,7 +62,7 @@ class ReplayEvaluation {
             semantic = keys(knowledge.search(bundle.question(), true));
             hybrid = keys(knowledge.search(bundle.question(), false));
             if (AgentModels.DEMO.equals(model)) {
-                var checks = new LinkedHashMap<String, ScriptedInvestigator.Captured>();
+                var checks = new LinkedHashMap<String, Captured>();
                 for (String name : ScriptedInvestigator.CHECKS) {
                     var item = replay.get(name, json.createObjectNode());
                     if (item != null) {
@@ -156,7 +156,7 @@ class ReplayEvaluation {
             this.bundle = bundle;
         }
 
-        ScriptedInvestigator.Captured get(String name, JsonNode input) {
+        Captured get(String name, JsonNode input) {
             if (input == null || !input.isObject() || calls.size() >= 12) {
                 throw new IllegalArgumentException("Replay tool arguments or budget invalid");
             }
@@ -179,7 +179,7 @@ class ReplayEvaluation {
             var id = UUID.nameUUIDFromBytes((bundle.id() + ":" + name + ":" + input).getBytes(StandardCharsets.UTF_8));
             sources.put(id, name);
             evidence.put(id, value);
-            return new ScriptedInvestigator.Captured(id, value);
+            return new Captured(id, value);
         }
     }
 }

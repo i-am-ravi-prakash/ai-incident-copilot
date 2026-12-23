@@ -24,9 +24,9 @@ class FrozenReplayPolicyTest {
                 assertThat(visible.has("expected")).isFalse();
                 assertThat(visible.has("allowedActions")).isFalse();
                 assertThat(questions.add(visible.path("question").asText())).isTrue();
-                Map<String, ScriptedInvestigator.Captured> evidence = new HashMap<>();
+                Map<String, Captured> evidence = new HashMap<>();
                 visible.path("telemetry").fields().forEachRemaining(item -> evidence.put(item.getKey(),
-                        new ScriptedInvestigator.Captured(UUID.randomUUID(), item.getValue())));
+                        new Captured(UUID.randomUUID(), item.getValue())));
                 var report = ScriptedInvestigator.report(evidence);
                 Map<UUID, String> sources = new HashMap<>();
                 evidence.forEach((source, item) -> sources.put(item.id(), source));

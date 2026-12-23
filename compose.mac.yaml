@@ -1,0 +1,16 @@
+# Small local JVMs. Inference runs outside Docker Desktop, using native Metal.
+x-java: &java
+  JAVA_TOOL_OPTIONS: "-XX:ActiveProcessorCount=2 -XX:+UseSerialGC -Xms48m -Xmx256m"
+services:
+  kafka:
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms128m -Xmx384m"
+  payment-simulator:
+    environment: *java
+  ops-mcp-server:
+    environment: *java
+  incident-copilot-app:
+    environment:
+      <<: *java
+      MAX_CONCURRENT_INVESTIGATIONS: "1"
+    extra_hosts: !reset []

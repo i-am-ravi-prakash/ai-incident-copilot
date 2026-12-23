@@ -29,6 +29,12 @@ The four strategies ran in a fixed order against the same local service. Cache e
 
 A local CPU-only run on an 8 GB Apple silicon host used Docker Desktop with about 3.8 GiB available to containers. The Spring AI `OllamaToolProbe` passed for `qwen2.5:1.5b` (digest prefix `65ec06548149`, 4096-token context). It took 95.82 seconds and required one native `ops_get_database_metrics` request with an empty argument object. This isolates the model adapter. The test does not provide any tool observations or prove diagnosis quality.
 
-The complete `./scripts/validate-ollama.sh` check did **not** pass. With the default 16384-token context, the Ollama runner failed to load the chat model. With one loaded model and a 4096-token context, the runner loaded but the application reported `INVESTIGATION_FAILED`. No end-to-end live report passed citation checks. The scripted investigator never substitutes for a failed live run. OpenAI was not called.
+The initial Docker-only `./scripts/validate-ollama.sh` check did **not** pass. With the default 16384-token context, the Ollama runner failed to load the chat model. With one loaded model and a 4096-token context, the runner loaded but the application reported `INVESTIGATION_FAILED`. No Docker-only live report passed citation checks. The scripted investigator never substitutes for a failed live run. OpenAI was not called.
 
-For a retest, follow the [model setup](development/SETUP.md#live-configuration) on a host with more inference capacity. Check the provider response, completed model turns, operational citations and policy decision before running costly replay comparisons.
+## Native Mac validation
+
+The earlier Ollama container logged HTTP 500 at exactly 120 seconds on the second application attempt. That matches the Spring AI local read timeout. The timestamp alone cannot distinguish client cancellation from a provider failure. The isolated request took 92 seconds, leaving little headroom for the longer investigation prompt. Docker Desktop had a 3.8 GiB memory limit and another active stack.
+
+With [the Mac launcher](development/SETUP.md#apple-silicon-with-8-gb), Ollama 0.13.5 identified the Apple M1 Metal backend. The chat and embedding digests matched the previous Docker runs. Investigation `1b179e7e-51e5-49c4-907d-ac5b567b78ea` reached ANALYSIS_COMPLETE after two model calls. The first model step took 6632 ms and requested database metrics and knowledge search. Both returned evidence. The final structured report passed the application's citation and live smoke checks.
+
+The result demonstrates the complete health-check path. It does not measure diagnosis accuracy, guarantee that the cited prose is correct, or establish live recovery success. In particular, the model summarized service health from a limited snapshot. Inspect the measurements before relying on a conclusion.

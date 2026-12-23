@@ -103,7 +103,9 @@ def investigate(question, start=None):
     current = await_result(lambda: call(copilot, path, viewer),
                            lambda row: row["state"] not in ("QUEUED", "RUNNING"),
                            "investigation", 650 if args.command == "smoke" and args.mode == "live" else 120)
-    assert current["error_code"] is None, current["error_code"]
+    if current["error_code"]:
+        raise RuntimeError(f"Investigation {run} failed: {current['error_code']} "
+                           f"after {current['model_turns']} model turns and {current['tool_calls']} tool calls")
     report = call(copilot, path + "/report", viewer)
     evidence = call(copilot, path + "/evidence", viewer)
     if current["execution_mode"] == "live":

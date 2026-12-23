@@ -20,7 +20,7 @@ class KnowledgeEndpoints {
         this.knowledge = knowledge;
     }
 
-    record Search(@NotBlank @Size(max = 500) String query, boolean semanticOnly) {}
+    record Search(@NotBlank @Size(max = 500) String query, boolean semanticOnly, KnowledgeStore.Strategy strategy) {}
 
     @PostMapping("/ingestions")
     ResponseEntity<Map<String, UUID>> ingest(@Valid @RequestBody KnowledgeStore.Input input,
@@ -37,6 +37,13 @@ class KnowledgeEndpoints {
 
     @PostMapping("/search")
     List<KnowledgeStore.SearchHit> search(@Valid @RequestBody Search request) {
+        if (request.strategy() != null) {
+            if (request.semanticOnly()) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.BAD_REQUEST, "Specify only one retrieval option");
+            }
+            return knowledge.search(request.query(), request.strategy());
+        }
         return knowledge.search(request.query(), request.semanticOnly());
     }
 

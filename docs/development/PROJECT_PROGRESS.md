@@ -159,3 +159,6 @@ Moved historical records to docs/development, separated personal study notes, re
 
 ### Live model gate
 - `bash -n scripts/validate-ollama.sh` and `python3 -m py_compile scripts/check-local.py` passed. The new probe distinguishes a valid live observation from a fallback report. Local Ollama image preparation started. Model and retrieval results are pending.
+
+### Retrieval comparison
+- Baseline `./mvnw verify` passed with Docker running. Added strict and relaxed comparisons, a lexical baseline and guard tests for explicit search operators. Run `python3 scripts/score-retrieval.py` after seeding.

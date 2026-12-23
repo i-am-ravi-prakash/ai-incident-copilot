@@ -1,12 +1,77 @@
-# AI Incident Investigation and Recovery Copilot
+# AI Incident Copilot
 
-A Java 21 application for investigating synthetic payment failures. Kafka supplies the payment and alert streams. PostgreSQL stores incidents, evidence and approved operations. The copilot reads telemetry through an MCP server and retrieves reviewed knowledge with pgvector plus full-text search. A separate executor handles operator-approved simulator recovery.
+AI Incident Copilot helps an operator investigate failures in a simulated payment system. It collects logs and metrics through the Model Context Protocol (MCP), retrieves runbooks and historical incidents, and produces a report with evidence for each observation.
 
-See [the architecture](docs/ARCHITECTURE.md), [the implementation brief](AI_Incident_Copilot_Codex_Project_Spec.md) and [the validation checkpoint](PROJECT_PROGRESS.md).
+A model can recommend a recovery action. Application rules check the evidence, an operator approves a specific proposal, and a separate worker applies the change to the simulator. The incident stays open until fresh payment measurements confirm recovery.
 
-## Start locally
+**Java 21 · Spring Boot · Spring AI · Apache Kafka · PostgreSQL · pgvector · Docker Compose**
 
-Prerequisites are Java 21, Docker with Compose, Python 3 and OpenSSL. The Maven Wrapper supplies Maven 3.9.11.
+**Validation status** — The local demo uses scripted reasoning and deterministic vectors. Live Ollama and OpenAI chat adapters are implemented. Live model quality and semantic retrieval remain unverified.
+
+[Run the demo](#quick-start) · [Follow an incident](#example-investigation) · [Inspect the evaluation](#evaluation-results) · [Browse the API](docs/API.md)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    S[Payment simulator] -->|Alerts| K[Kafka]
+    K --> I[Incident intake]
+    I --> W[Investigation worker]
+    W <-->|Live mode| L[Spring AI chat model]
+    W -->|Read only| M[Operations MCP server]
+    M -->|Telemetry| S
+    W <--> D[(PostgreSQL + pgvector)]
+    W --> P{Evidence supports action?}
+    P -->|No| E[Analysis or escalation]
+    P -->|Yes| A[Operator review]
+    A -->|Approve then execute| R[Recovery worker]
+    R -->|Predefined action| S
+    R -->|Verify fresh metrics| M
+```
+
+The simulator owns payment state and the operation ledger. The copilot owns investigations, evidence and approvals. [Architecture and data ownership](docs/ARCHITECTURE.md) · [Failure handling and scaling](docs/SYSTEM_DESIGN.md)
+
+## Demo walkthrough
+
+![Illustrated pool incident showing the evidence, approval and verification stages](docs/assets/pool-investigation.svg)
+
+This diagram illustrates the workflow. To inspect the actual report, run the [quick start](#quick-start), open the latest incident and follow its evidence IDs to the captured telemetry. The scenario script acts as the local operator and sends separate approval and execution requests.
+
+## Example investigation
+
+**Why are payments backing up?** Consumer lag shows that processing is falling behind. It cannot distinguish a database bottleneck from a slow gateway. The `db-pool` scenario uses the following evidence to narrow the diagnosis.
+
+| Stage | What to inspect |
+| --- | --- |
+| Symptom | Logs contain `DB_CONNECTION_ACQUIRE_TIMEOUT`. |
+| Corroboration | Active database connections equal pool capacity and the window includes acquisition timeouts. |
+| Recent change | The simulator configuration shows two held connections. The deployment revision identifies the settings under review. |
+| Context | Search the runbooks for connection acquisition and pool exhaustion. Check current metrics before relying on a runbook. |
+| Decision | If the policy agrees, propose `RESTORE_DB_POOL` for the observed revision. Approval and execution are separate steps. |
+| Verification | Look for new payment completions, zero new targeted timeouts and lower lag if a backlog existed. |
+
+Compare this with `poison-message`. An invalid payment event needs investigation. Restoring pool settings would leave the bad event unexplained, so the demo escalates it.
+
+## Key engineering features
+
+- **Duplicate delivery** — Intake records the event identity, incident, investigation and outbox entry in one transaction.
+- **Worker restarts** — Leases let another worker reclaim abandoned work. Fencing prevents the previous owner from committing a late result.
+- **Ambiguous timeouts** — The recovery worker queries the simulator with the original operation ID when an execution response is lost.
+
+## Technology stack
+
+| Module | Responsibility |
+| --- | --- |
+| [incident-contracts](incident-contracts/) | Shared Java event and operation contracts |
+| [payment-simulator](payment-simulator/) | Kafka payment workload, synthetic faults and recovery ledger |
+| [ops-mcp-server](ops-mcp-server/) | Read-only telemetry over MCP Streamable HTTP |
+| [incident-copilot-app](incident-copilot-app/) | Spring Boot UI and API, Spring AI, retrieval, approvals and recovery |
+
+See [versions and configuration](docs/TECH_STACK.md) for the dependency and image choices.
+
+## Quick start
+
+Install Java 21, Docker with Compose, Python 3 and OpenSSL. Start Docker and run these commands from the repository root. Demo mode requires no model credentials.
 
 ```bash
 ./scripts/dev-up.sh --mode demo
@@ -15,28 +80,72 @@ python3 scripts/seed-knowledge.py
 ./scripts/demo.sh --scenario db-pool
 ```
 
-The UI defaults to `http://127.0.0.1:8080/ui/incidents`. Sign in as `operator` or `viewer` with the generated password from the local `.env`. Demo uses a scripted investigator and deterministic embeddings. The workload, database, Kafka and MCP dependencies run as local services. See [the extended demo](docs/DEMO.md) for the other scenarios.
+Open the [incident console](http://127.0.0.1:8080/ui/incidents) on the default port. Sign in as `operator` or `viewer` using the corresponding generated password in the local `.env`. Keep that file private.
 
-## IntelliJ
+Try the other scenarios one at a time.
 
-Import the root Maven reactor and select Java 21. Run `./scripts/infra-up.sh` to start PostgreSQL and Kafka. Create three Spring Boot configurations with the root directory as working directory and load the generated `.env` in each.
+```bash
+./scripts/demo.sh --scenario downstream-timeout
+./scripts/demo.sh --scenario poison-message
+```
 
-| Module | Main class | Default host port |
+Stop with `./scripts/dev-down.sh` to preserve local data. See [demo troubleshooting and port overrides](docs/DEMO.md).
+
+## Demo vs. live mode
+
+| Component | Demo | Live |
 | --- | --- | --- |
-| payment-simulator | `com.ravi.incidentcopilot.simulator.SimulatorApplication` | 8082 |
-| ops-mcp-server | `com.ravi.incidentcopilot.ops.OpsApplication` | 8081 |
-| incident-copilot-app | `com.ravi.incidentcopilot.copilot.CopilotApplication` | 8080 |
+| Investigator | Scripted rules | Spring AI with Ollama or OpenAI chat |
+| Embeddings | Deterministic word hashing | Ollama, 768 dimensions |
+| Workload | Local synthetic payments | Local synthetic payments |
+| Telemetry | Local MCP server | Local MCP server |
 
-Start or debug them in the order shown. For infrastructure inspection, run `docker compose exec postgres psql -U postgres -d copilot -c 'SELECT id, state FROM copilot_demo.investigations'` or `docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list`.
+For live mode, start Ollama and run `./scripts/prepare-models.sh`. Follow the [model configuration instructions](docs/development/SETUP.md#live-configuration) for the embedding digest, URL and chat provider. Even hosted chat uses local Ollama embeddings. Seed the live collection separately.
 
-## Live configuration
+## Agent and MCP tools
 
-Run `./scripts/prepare-models.sh` after starting native Ollama. Set `OLLAMA_BASE_URL`, `OLLAMA_EMBEDDING_MODEL=nomic-embed-text:v1.5` and the corresponding `EMBEDDING_MODEL_DIGEST`. The schema currently accepts 768-dimensional vectors. If debugging on the host, use `http://127.0.0.1:11434`. For Docker Desktop, the default is `http://host.docker.internal:11434`. On Linux ensure native Ollama is reachable from the container gateway.
+The [agent](docs/AGENT.md) can request logs, database metrics, downstream metrics, consumer lag, recent deployments and dead-letter records from the [MCP server](docs/MCP.md). The application supplies the service, environment and time window. It validates tool arguments, records evidence and limits each investigation to eight model turns and twelve tool calls by default.
 
-Set `OLLAMA_CHAT_MODEL` for the local chat model. For hosted chat, provide an application-owned `OPENAI_API_KEY` and optionally set `OPENAI_CHAT_MODEL`. Use `./scripts/dev-up.sh --mode live --provider ollama` or `--provider openai`, seed the live collection, then run `./scripts/smoke.sh --mode live` and the [live replay comparison](docs/EVALUATION.md). Consult the checkpoint for verified checks and outstanding capability gates.
+## Retrieval-augmented generation
 
-## Verify and stop
+The local `search_knowledge` tool searches 12 runbooks, eight synthetic incident histories and one topology document after seeding. PostgreSQL returns up to 20 cosine and 20 full-text candidates. Reciprocal rank fusion combines their rankings, then overlap filtering and a two-chunk limit per document leave up to six results. [Retrieval design and citation offsets](docs/RAG.md)
 
-`./mvnw verify` includes container integration tests. Use `./mvnw verify -DskipITs` for compilation, packaging and non-container tests when Docker is unavailable. The SDK transport test opens a loopback socket. `./scripts/dev-down.sh` stops the local services and preserves data. See [the future AWS deployment plan](infra/aws/README.md).
+## Recovery and safety
 
-An opt-in Linux container profile supplies Ollama if no native runtime is available. Run `./scripts/setup.sh`, then `docker compose --profile ollama up -d ollama`, and use `docker compose exec ollama ollama pull qwen2.5:7b` and `docker compose exec ollama ollama pull nomic-embed-text:v1.5`. Set `OLLAMA_BASE_URL=http://ollama:11434` for the copilot container. Native Ollama can use macOS acceleration. The container profile has no GPU mapping, so verify local inference latency and adjust the model for your hardware.
+The application validates evidence IDs and checks the proposed action against deterministic rules. Approval binds to a proposal version, parameter hash and expiry. Only the executor receives the simulator recovery credential. Verification requires at least three fresh samples over at least ten seconds. [Recovery state machine](docs/WORKFLOW_AND_RECOVERY.md) · [Security boundaries](docs/SECURITY.md)
+
+## Evaluation results
+
+The [recorded local checks](docs/development/PROJECT_PROGRESS.md) cover different questions.
+
+| Check | Recorded outcome | Scope |
+| --- | --- | --- |
+| Compose scenarios | Pool and gateway resolved, invalid event escalated | Local synthetic workload with scripted decisions |
+| Frozen policy test | 40 cases passed | Scripted action and disposition checks without retrieval |
+| Five-case replay | 5/5 action and disposition matches, 2/5 annotated sources retrieved by each strategy | Deterministic vectors and one label per query |
+
+The replay shows that getting the expected action can coexist with poor retrieval. A matching action does not establish that a diagnosis is correct. See [evaluation methodology](docs/EVALUATION.md) for label handling, citation review and live comparisons.
+
+## Testing
+
+```bash
+python3 scripts/validate-evaluation.py
+./mvnw verify
+```
+
+Full verification requires Docker for Testcontainers. Use `./mvnw verify -DskipITs` for the non-container suite. The MCP transport test opens a loopback socket. With the seeded demo running, use `./scripts/evaluate.sh --mode demo --max-cases 5` to reproduce the short replay.
+
+## Design decisions and trade-offs
+
+PostgreSQL keeps document versions, lexical search and vectors together. Exact search provides a baseline for this small corpus. A separate MCP process isolates telemetry credentials but adds a network dependency. If evidence is unavailable, the system can escalate. [More design decisions](docs/DECISIONS.md)
+
+## Limitations and roadmap
+
+The simulator supports two predefined recovery actions. Evidence IDs establish provenance, while factual support still needs review. Next steps include live model smoke tests, a labeled comparison of retrieval strategies and claim-level review. The [AWS deployment plan](infra/aws/README.md) describes future infrastructure.
+
+## Additional documentation
+
+- [API and authentication](docs/API.md)
+- [IntelliJ and model setup](docs/development/SETUP.md)
+- [Contributor guide](CONTRIBUTING.md)
+- [Implementation history and traceability](docs/development/TRACEABILITY.md)

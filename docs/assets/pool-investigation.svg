@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 174" role="img" aria-labelledby="title">
+<title id="title">Database pool incident walkthrough</title>
+<rect width="960" height="174" rx="14" fill="#10243b"/>
+<path d="M36 37H754" stroke="#577992" stroke-width="2"/>
+<g font-family="Arial, sans-serif" fill="#f6fafc">
+<g transform="translate(36 37)">
+<circle r="15" fill="#77e3ce"/>
+<text y="6" text-anchor="middle" font-size="17" font-weight="bold" fill="#10243b">1</text>
+<text y="46" font-size="23" font-weight="bold">Detect</text>
+<text y="77" font-size="18" fill="#c9ddea">Payment processing<tspan x="0" dy="23">falls behind</tspan></text>
+</g>
+<g transform="translate(275 37)">
+<circle r="15" fill="#77e3ce"/>
+<text y="6" text-anchor="middle" font-size="17" font-weight="bold" fill="#10243b">2</text>
+<text y="46" font-size="23" font-weight="bold">Investigate</text>
+<text y="77" font-size="18" fill="#c9ddea">Pool at capacity,<tspan x="0" dy="23">acquisition timeouts</tspan></text>
+</g>
+<g transform="translate(514 37)">
+<circle r="15" fill="#77e3ce"/>
+<text y="6" text-anchor="middle" font-size="17" font-weight="bold" fill="#10243b">3</text>
+<text y="46" font-size="23" font-weight="bold">Approve</text>
+<text y="77" font-size="18" fill="#c9ddea">Review the revision<tspan x="0" dy="23">and restore the pool</tspan></text>
+</g>
+<g transform="translate(753 37)">
+<circle r="15" fill="#77e3ce"/>
+<text y="6" text-anchor="middle" font-size="17" font-weight="bold" fill="#10243b">4</text>
+<text y="46" font-size="23" font-weight="bold">Verify</text>
+<text y="77" font-size="18" fill="#c9ddea">New completions,<tspan x="0" dy="23">no new timeouts</tspan></text>
+</g>
+</g></svg>

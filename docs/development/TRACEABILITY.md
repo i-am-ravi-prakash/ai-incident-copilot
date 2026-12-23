@@ -11,6 +11,6 @@
 | MCP boundary | OpsTools, McpAccess, AgentTools | actual SDK tooling, unauthorized and out-of-scope requests, resources, prompt, runtime smoke |
 | Recovery isolation | RecoveryService, RecoveryWorker, simulator ledger | hash binding, approval/expiry/concurrent execute integration, fresh verification |
 | Replay and scores | ReplayEvaluation, EvaluationEndpoint, scripts/run-evaluation.py | forty-case action policy, dataset validation, local replay |
-| Ops and delivery | Compose, Maven verify workflow, README, AWS plan | check exact results in PROJECT_PROGRESS |
+| Ops and delivery | Compose, Maven verify workflow, README, AWS plan | check exact results in [the project log](PROJECT_PROGRESS.md) |
 
 The current harness directly tests action/disposition matching and syntactic evidence scope. Factual entailment remains a human review task. Real provider quality, live embedding dimensions and cost are separate acceptance gates.

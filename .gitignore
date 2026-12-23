@@ -5,10 +5,7 @@ target/
 .kotlin
 
 ### IntelliJ IDEA ###
-.idea/modules.xml
-.idea/jarRepositories.xml
-.idea/compiler.xml
-.idea/libraries/
+.idea/
 *.iws
 *.iml
 *.ipr
@@ -41,7 +38,6 @@ build/
 .env
 .env.*
 !.env.example
-.idea/workspace.xml
 evaluation/model-configs.local.json
 evaluation/run-output/
 .local/

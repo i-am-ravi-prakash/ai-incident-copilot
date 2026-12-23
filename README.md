@@ -116,6 +116,8 @@ The application validates evidence IDs and checks the proposed action against de
 
 ## Evaluation results
 
+On 40 frozen questions with one labeled source each, the revised hybrid search retrieved that source in the first six chunks for **21/40** questions, compared with **18/40** for strict hybrid search. Both used real Ollama embeddings. The questions guided development, so a separate holdout set is needed to estimate generalization. [Retrieval results and limitations](docs/EVALUATION.md#local-retrieval-comparison)
+
 The [recorded local checks](docs/development/PROJECT_PROGRESS.md) cover different questions.
 
 | Check | Recorded outcome | Scope |

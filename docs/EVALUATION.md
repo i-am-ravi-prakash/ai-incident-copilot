@@ -6,6 +6,29 @@ Run `python3 scripts/validate-evaluation.py` to validate the checked-in set. `Fr
 
 With a started and seeded application, run `./scripts/evaluate.sh --mode demo --max-cases 5`. The live equivalent takes `--models evaluation/model-configs.local.json`, `--max-cases` and `--max-total-tokens`; add `--fixed` to use fixed evidence collection. The script writes JSON, Markdown and a human claim/citation review CSV. Recall@6 counts distinct annotated source keys retrieved within the first six hits. Disposition/action agreement is a proxy for diagnosis; a reviewer must assess factual support. Failed cases and unknown usage/cost remain explicit. A run with unknown provider usage stops admitting further live work.
 
-Full live comparison, semantic quality, entailment, and HNSW timing results are currently unmeasured.
+Full chat comparison, factual entailment and HNSW timing remain unmeasured.
 
 The Compose replay smoke on 2026-11-26 recorded five model-case outcomes and no failures or action-policy violations. All five matched the scripted disposition/action proxy. Semantic-only and hybrid each returned two annotated source keys across the five one-label queries. This 2/5 fixture result uses deterministic vectors, and the weak retrieval outcome should not be reported as live model quality. The runner recorded a median of 18 ms for these five local outcomes. No provider token usage or cost was available.
+
+## Local retrieval comparison
+
+Run `python3 scripts/score-retrieval.py` on a seeded live stack. This experiment used PostgreSQL exact vector search over the 21 seed documents and Ollama `nomic-embed-text:v1.5` (digest prefix `0a109f422b47`, 768 dimensions). Each of the 40 frozen questions had one annotated source. The runner scored returned chunks against source keys locally. No chat inference contributed to these scores.
+
+| Strategy | Recall@3 | Recall@6 | MRR@6 | Median request time |
+| --- | ---: | ---: | ---: | ---: |
+| Semantic | 0.300 | 0.450 | 0.198 | 130.1 ms |
+| Lexical with fallback | 0.325 | 0.425 | 0.206 | 10.1 ms |
+| Strict hybrid | 0.300 | 0.450 | 0.198 | 118.9 ms |
+| Hybrid with fallback and source diversity | 0.325 | 0.525 | 0.255 | 134.9 ms |
+
+In an earlier pass, relaxing prose alone retrieved 17/40 relevant sources at six, one fewer than strict hybrid. Prioritizing one chunk per source before allowing second chunks raised that to 21/40. The remaining 19 misses warrant review. Search can return useful sources absent from single-source annotations.
+
+The four strategies ran in a fixed order against the same local service. Cache effects and CPU contention affect request times. These are single-run observations. The development cases informed the retrieval change, so the results cannot estimate performance on unseen questions.
+
+## Chat compatibility versus investigation quality
+
+A local CPU-only run on an 8 GB Apple silicon host used Docker Desktop with about 3.8 GiB available to containers. The Spring AI `OllamaToolProbe` passed for `qwen2.5:1.5b` (digest prefix `65ec06548149`, 4096-token context). It took 95.82 seconds and required one native `ops_get_database_metrics` request with an empty argument object. This isolates the model adapter. The test does not provide any tool observations or prove diagnosis quality.
+
+The complete `./scripts/validate-ollama.sh` check did **not** pass. With the default 16384-token context, the Ollama runner failed to load the chat model. With one loaded model and a 4096-token context, the runner loaded but the application reported `INVESTIGATION_FAILED`. No end-to-end live report passed citation checks. The scripted investigator never substitutes for a failed live run. OpenAI was not called.
+
+For a retest, follow the [model setup](development/SETUP.md#live-configuration) on a host with more inference capacity. Check the provider response, completed model turns, operational citations and policy decision before running costly replay comparisons.

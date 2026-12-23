@@ -172,3 +172,16 @@ Moved historical records to docs/development, separated personal study notes, re
 
 ### Failure injection
 - Added simultaneous approval versus rejection and a remote APPLIED response with a mismatched hash. `git diff --check` passed. Run the full Testcontainers suite after stopping the isolated model stack to limit memory use.
+
+### Integration and measurement checkpoint
+
+All Compose validation here used an isolated `COMPOSE_PROJECT_NAME=copilot_review` and alternate host ports for PostgreSQL, Kafka and the three Java applications. Existing application volumes were left alone.
+
+- Pulled `nomic-embed-text:v1.5` and `qwen2.5:1.5b` into the Compose Ollama service. `OLLAMA_CHAT_MODEL=qwen2.5:1.5b ./scripts/validate-ollama.sh` verified the embedding shape and ingested 21 documents but failed during chat model loading. Retrying with `OLLAMA_CONTEXT_SIZE=4096` loaded the model and ended with INVESTIGATION_FAILED. No hosted requests were made.
+- `OLLAMA_CHAT_MODEL=qwen2.5:1.5b ./mvnw -pl incident-copilot-app -am -Dtest=OllamaToolProbe -Dsurefire.failIfNoSpecifiedTests=false test` passed in isolation. One native tool request matched the required name and arguments.
+- `python3 scripts/score-retrieval.py` measured 18/40 strict versus 17/40 relaxed hits at six on live vectors. After source diversification a new comparison measured 18/40 strict versus 21/40 hybrid. See [evaluation details](../EVALUATION.md).
+- `./scripts/tracing-demo.sh` and `python3 scripts/check-observability.py` passed. The authenticated viewer page rendered operational steps. Jaeger returned trace `559e76a72ce345a2c1ec08ba37a69346` with all three services. Trace storage is ephemeral.
+- `./mvnw verify` reported 13 component and transport tests and seven integration tests passing. Both the original baseline and the first full feature run logged scheduled work after container shutdown and a fork shutdown timeout. Moved resource cleanup into Spring's context destruction lifecycle for a clean retest.
+- Final `./mvnw verify` passed with 20 tests, zero failures or skips and no teardown errors or fork timeout. `python3 scripts/validate-evaluation.py` passed for all 40 cases and labels. `git diff origin/master --check` passed.
+- `./scripts/dev-up.sh --mode demo`, `python3 scripts/seed-knowledge.py`, `./scripts/demo.sh --scenario db-pool`, `./scripts/demo.sh --scenario downstream-timeout` and `./scripts/demo.sh --scenario poison-message` passed. Both recoveries verified and the invalid event escalated. `./scripts/evaluate.sh --mode demo --max-cases 5` recorded five outcomes with no failures or policy violations. Stopped the isolated services and retained the local volumes.
+- Next step is an end-to-end live retest with more inference capacity. Only the real embedding retrieval comparison and the isolated chat tool-selection probe have passed the live checks.

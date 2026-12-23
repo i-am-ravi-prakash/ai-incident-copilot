@@ -14,7 +14,10 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
-import org.junit.jupiter.api.AfterAll;
+import org.springframework.beans.factory.DisposableBean;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.test.annotation.DirtiesContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -30,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 class IntakeDatabaseIT {
     private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(
@@ -99,13 +103,19 @@ class IntakeDatabaseIT {
         registry.add("UI_OPERATOR_PASSWORD", () -> "test-ui-operator");
     }
 
-    @AfterAll
-    static void close() {
-        if (remoteSimulator != null) {
-            remoteSimulator.stop(0);
+    // Close external dependencies only after Spring has stopped scheduled work and Kafka listeners.
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Teardown {
+        @Bean
+        DisposableBean testInfrastructure() {
+            return () -> {
+                if (remoteSimulator != null) {
+                    remoteSimulator.stop(0);
+                }
+                KAFKA.stop();
+                POSTGRES.stop();
+            };
         }
-        KAFKA.stop();
-        POSTGRES.stop();
     }
 
     @Test
@@ -168,6 +178,11 @@ class IntakeDatabaseIT {
         UUID newVersion = (UUID) knowledge.job(next).get("version_id");
         assertThat(newVersion).isNotEqualTo(oldVersion);
         assertThat(knowledge.version(doc, oldVersion)).containsEntry("content", old.content());
+        String prose = "why new_acquisition_marker missingterm";
+        assertThat(knowledge.search(prose, KnowledgeStore.Strategy.STRICT_HYBRID))
+                .allSatisfy(hit -> assertThat(hit.lexicalRank()).isNull());
+        assertThat(knowledge.search(prose, KnowledgeStore.Strategy.HYBRID))
+                .anySatisfy(hit -> assertThat(hit.lexicalRank()).isEqualTo(1));
         assertThat(knowledge.search("new_acquisition_marker", false)).isNotEmpty()
                 .allSatisfy(hit -> assertThat(hit.versionId()).isEqualTo(newVersion));
     }
@@ -215,6 +230,51 @@ class IntakeDatabaseIT {
             assertThat(ACCEPTED).containsKey(operation);
             assertThat(POSTS.get() - previousPosts).isEqualTo(1);
         });
+    }
+
+    @Test
+    void approvalAndRejectionCannotBothWin() throws Exception {
+        UUID id = proposal();
+        var start = new java.util.concurrent.CyclicBarrier(2);
+        try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var approve = executor.submit(() -> decideOnce(id, true, start));
+            var reject = executor.submit(() -> decideOnce(id, false, start));
+            assertThat(approve.get(15, TimeUnit.SECONDS)).isNotEqualTo(reject.get(15, TimeUnit.SECONDS));
+        }
+        assertThat(db.queryForObject("SELECT count(*) FROM approvals WHERE proposal_id=?", Integer.class, id))
+                .isEqualTo(1);
+    }
+
+    private boolean decideOnce(UUID id, boolean approve, java.util.concurrent.CyclicBarrier start) throws Exception {
+        start.await(5, TimeUnit.SECONDS);
+        try {
+            recovery.decide(id, new RecoveryService.Decision(1, "Concurrent decision"),
+                    "operator", "decision-" + id + approve, approve);
+            return true;
+        } catch (org.springframework.web.server.ResponseStatusException conflict) {
+            assertThat(conflict.getStatusCode().value()).isEqualTo(409);
+            return false;
+        }
+    }
+
+    @Test
+    void conflictingRemoteHashCannotAdvanceToVerification() {
+        UUID id = proposal();
+        recovery.decide(id, new RecoveryService.Decision(1, "Reviewed"), "operator", "hash-approval", true);
+        var tx = new org.springframework.transaction.support.TransactionTemplate(transactions);
+        UUID operation = tx.execute(status -> {
+            UUID key = recovery.queue(id, new RecoveryService.Execute(1), "operator", "hash-execute");
+            ACCEPTED.put(key, "unrelated-request");
+            db.update("UPDATE action_executions SET phase='REMOTE',baseline='{}'::jsonb WHERE id=?", key);
+            return key;
+        });
+        try {
+            await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
+                    assertThat(recovery.execution(operation)).containsEntry("phase", "REMOTE")
+                            .containsEntry("failure_code", "INVALID_REMOTE_RESULT"));
+        } finally {
+            db.update("UPDATE action_executions SET next_attempt_at=now()+interval '1 day' WHERE id=?", operation);
+        }
     }
 
     private UUID proposal() {

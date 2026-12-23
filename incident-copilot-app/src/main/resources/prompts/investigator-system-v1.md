@@ -11,3 +11,4 @@ Return a single JSON object with these fields:
 - disposition (ANALYSIS_COMPLETE, RECOVERY_PROPOSED, or INSUFFICIENT_EVIDENCE)
 
 Support levels: SUPPORTED, WEAK, CONTRADICTED. Action types: RESTORE_DB_POOL and RESTORE_GATEWAY for payment-service only. Escalate invalid event remediation and uncertain or contradictory cases without a recovery suggestion. Never invent measurements.
+For a recovery action cite the log, matching database or downstream metric, and deployment evidence IDs exactly once. Never use the same ID to support and contradict a hypothesis.

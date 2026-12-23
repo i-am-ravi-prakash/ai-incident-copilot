@@ -5,7 +5,7 @@
 <main>
     <p class="mode" th:if="${mode == 'demo'}">Demo mode · scripted investigation and deterministic embeddings</p>
     <h1>Payment incidents</h1>
-    <nav aria-label="Workspace"><a th:href="@{/ui/knowledge}">Knowledge</a> · <a th:href="@{/ui/evaluations}">Replay evaluations</a></nav>
+    <nav aria-label="Workspace"><a th:href="@{/ui/knowledge}">Knowledge</a> · <a th:href="@{/ui/evaluations}">Replay evaluations</a> · <a th:href="@{/ui/observability}">Observability</a></nav>
     <form method="post" th:action="@{/ui/incidents}" th:if="${operator}">
         <input type="hidden" name="key" th:value="${formKey}">
         <label>Investigation question <input name="question" required maxlength="500"></label>

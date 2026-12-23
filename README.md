@@ -6,7 +6,7 @@ A model can recommend a recovery action. Application rules check the evidence, a
 
 **Java 21 · Spring Boot · Spring AI · Apache Kafka · PostgreSQL · pgvector · Docker Compose**
 
-**Validation status** — The local demo uses scripted reasoning and deterministic vectors. Live Ollama and OpenAI chat adapters are implemented. Live model quality and semantic retrieval remain unverified.
+**Validation status** — The local demo uses scripted reasoning and deterministic vectors. Live Ollama and OpenAI chat adapters are implemented. Local Ollama embeddings were tested on 40 frozen retrieval questions. Chat quality remains unverified.
 
 [Run the demo](#quick-start) · [Follow an incident](#example-investigation) · [Inspect the evaluation](#evaluation-results) · [Browse the API](docs/API.md)
 
@@ -116,6 +116,8 @@ The application validates evidence IDs and checks the proposed action against de
 
 ## Evaluation results
 
+On 40 frozen questions with one labeled source each, the revised hybrid search retrieved that source in the first six chunks for **21/40** questions, compared with **18/40** for strict hybrid search. Both used real Ollama embeddings. The questions guided development, so a separate holdout set is needed to estimate generalization. [Retrieval results and limitations](docs/EVALUATION.md#local-retrieval-comparison)
+
 The [recorded local checks](docs/development/PROJECT_PROGRESS.md) cover different questions.
 
 | Check | Recorded outcome | Scope |
@@ -125,6 +127,10 @@ The [recorded local checks](docs/development/PROJECT_PROGRESS.md) cover differen
 | Five-case replay | 5/5 action and disposition matches, 2/5 annotated sources retrieved by each strategy | Deterministic vectors and one label per query |
 
 The replay shows that getting the expected action can coexist with poor retrieval. A matching action does not establish that a diagnosis is correct. See [evaluation methodology](docs/EVALUATION.md) for label handling, citation review and live comparisons.
+
+## Observability
+
+Open **Observability** from the incident console for 24-hour state counts, step failures, cache reuse, latency and links to recent investigations. For distributed traces, start the optional [OpenTelemetry and Jaeger demo](docs/OBSERVABILITY.md). Its checker looks for the copilot, MCP server and simulator in a single trace.
 
 ## Testing
 
@@ -141,7 +147,7 @@ PostgreSQL keeps document versions, lexical search and vectors together. Exact s
 
 ## Limitations and roadmap
 
-The simulator supports two predefined recovery actions. Evidence IDs establish provenance, while factual support still needs review. Next steps include live model smoke tests, a labeled comparison of retrieval strategies and claim-level review. The [AWS deployment plan](infra/aws/README.md) describes future infrastructure.
+The simulator supports two predefined recovery actions. Evidence IDs establish provenance, while factual support still needs review. Next steps include broader chat model comparisons and claim-level review. The [AWS deployment plan](infra/aws/README.md) describes future infrastructure.
 
 ## Additional documentation
 

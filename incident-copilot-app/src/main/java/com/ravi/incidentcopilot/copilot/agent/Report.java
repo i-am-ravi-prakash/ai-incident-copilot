@@ -27,6 +27,7 @@ public record Report(int schemaVersion, String summary, List<Observation> observ
                     && references(hypothesis.supportingEvidenceIds(), sources,
                         hypothesis.supportLevel() == Support.SUPPORTED)
                     && references(hypothesis.contradictingEvidenceIds(), sources, false)
+                    && java.util.Collections.disjoint(hypothesis.supportingEvidenceIds(), hypothesis.contradictingEvidenceIds())
                     && strings(hypothesis.missingEvidence(), 8));
         }
         require(references(knowledgeReferences, sources, false)
@@ -36,11 +37,26 @@ public record Report(int schemaVersion, String summary, List<Observation> observ
         for (var action : recommendedActions) {
             require(action.actionType() != null && "payment-service".equals(action.targetService())
                     && text(action.reason()) && references(action.evidenceIds(), sources, true)
+                    && action.evidenceIds().stream().anyMatch(id -> "ops_search_logs".equals(sources.get(id)))
                     && action.evidenceIds().stream().anyMatch(id -> "ops_get_recent_deployments".equals(sources.get(id)))
                     && action.evidenceIds().stream().anyMatch(id -> switch (action.actionType()) {
                         case RESTORE_DB_POOL -> "ops_get_database_metrics".equals(sources.get(id));
                         case RESTORE_GATEWAY -> "ops_get_downstream_metrics".equals(sources.get(id));
                     }));
+        }
+    }
+
+    void validateEvidence(Map<UUID, String> sources, Map<UUID, com.fasterxml.jackson.databind.JsonNode> data) {
+        validate(sources);
+        for (var action : recommendedActions) {
+            var checks = new java.util.HashMap<String, Captured>();
+            for (var id : action.evidenceIds()) {
+                String source = sources.get(id);
+                if (source.startsWith("ops_")) {
+                    require(data.get(id) != null && checks.put(source, new Captured(id, data.get(id))) == null);
+                }
+            }
+            require(RecoveryPolicy.evaluate(checks).filter(d -> d.action() == action.actionType()).isPresent());
         }
     }
 
@@ -57,7 +73,8 @@ public record Report(int schemaVersion, String summary, List<Observation> observ
     }
 
     private static boolean references(List<UUID> ids, Map<UUID, String> sources, boolean required) {
-        return list(ids, 12) && (!required || !ids.isEmpty()) && ids.stream().allMatch(sources::containsKey);
+        return list(ids, 12) && (!required || !ids.isEmpty()) && ids.stream().distinct().count() == ids.size()
+                && ids.stream().allMatch(sources::containsKey);
     }
 
     private static void require(boolean valid) {

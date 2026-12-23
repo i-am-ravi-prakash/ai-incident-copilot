@@ -191,33 +191,68 @@ public class KnowledgeStore {
     }
 
     public List<SearchHit> search(String query, boolean semanticOnly) {
-        String vector = embeddings.vector(query, true);
-        var semantic = db.queryForList(COLUMNS + "c.embedding OPERATOR(public.<=>) CAST(? AS public.vector) AS score "
-                + SCOPE + " ORDER BY score ASC, c.id LIMIT 20", vector, collection);
-        List<Map<String, Object>> lexical = semanticOnly ? List.of() : db.queryForList(COLUMNS
-                + "ts_rank_cd(c.search_vector,websearch_to_tsquery('simple',?)) AS score " + SCOPE
-                + " AND c.search_vector @@ websearch_to_tsquery('simple',?) ORDER BY score DESC,c.id LIMIT 20",
-                query, collection, query);
+        return search(query, semanticOnly ? Strategy.SEMANTIC : Strategy.HYBRID);
+    }
+
+    public enum Strategy { SEMANTIC, LEXICAL, STRICT_HYBRID, HYBRID }
+
+    public List<SearchHit> search(String query, Strategy strategy) {
+        List<Map<String, Object>> semantic = strategy == Strategy.LEXICAL ? List.of() :
+                db.queryForList(COLUMNS + "c.embedding OPERATOR(public.<=>) CAST(? AS public.vector) AS score "
+                        + SCOPE + " ORDER BY score ASC, d.source_key, c.start_offset LIMIT 20",
+                        embeddings.vector(query, true), collection);
+        List<Map<String, Object>> lexical = strategy == Strategy.SEMANTIC ? List.of() : lexical(query);
+        // A natural-language question often contains terms absent from an otherwise useful chunk.
+        // Preserve explicit web-search operators and prefer strict matches whenever possible.
+        if (lexical.isEmpty() && (strategy == Strategy.HYBRID || strategy == Strategy.LEXICAL)) {
+            String relaxed = relaxedQuery(query);
+            if (!relaxed.isBlank()) {
+                lexical = lexical(relaxed);
+            }
+        }
         var candidates = new HashMap<UUID, Candidate>();
         rank(semantic, candidates, true);
         rank(lexical, candidates, false);
         var selected = new ArrayList<SearchHit>();
         var perDocument = new HashMap<UUID, Integer>();
-        for (var candidate : candidates.values().stream().sorted(Comparator.comparingDouble(Candidate::rank)
-                .reversed().thenComparing(c -> c.fields().get("id").toString())).toList()) {
-            UUID document = (UUID) candidate.fields().get("document_id");
-            var hit = candidate.hit();
-            boolean overlaps = selected.stream().anyMatch(existing -> existing.documentId().equals(document)
-                    && existing.start() < hit.end() && hit.start() < existing.end());
-            if (!overlaps && perDocument.getOrDefault(document, 0) < 2) {
-                selected.add(hit);
-                perDocument.merge(document, 1, Integer::sum);
-            }
-            if (selected.size() == 6) {
-                break;
+        var ranked = candidates.values().stream().sorted(Comparator.comparingDouble(Candidate::rank)
+                .reversed().thenComparing(c -> c.fields().get("source_key").toString())
+                .thenComparingInt(c -> (int) c.fields().get("start_offset"))).toList();
+        // Prefer distinct sources before allocating a second chunk to any document.
+        int firstLimit = strategy == Strategy.HYBRID ? 1 : 2;
+        for (int limit = firstLimit; limit <= 2; limit++) {
+            for (var candidate : ranked) {
+                UUID document = (UUID) candidate.fields().get("document_id");
+                var hit = candidate.hit();
+                boolean overlaps = selected.stream().anyMatch(existing -> existing.documentId().equals(document)
+                        && existing.start() < hit.end() && hit.start() < existing.end());
+                if (!overlaps && perDocument.getOrDefault(document, 0) < limit) {
+                    selected.add(hit);
+                    perDocument.merge(document, 1, Integer::sum);
+                }
+                if (selected.size() == 6) {
+                    return List.copyOf(selected);
+                }
             }
         }
         return List.copyOf(selected);
+    }
+
+    private List<Map<String, Object>> lexical(String query) {
+        return db.queryForList(COLUMNS
+                + "ts_rank_cd(c.search_vector,websearch_to_tsquery('simple',?)) AS score " + SCOPE
+                + " AND c.search_vector @@ websearch_to_tsquery('simple',?)"
+                + " ORDER BY score DESC,d.source_key,c.start_offset LIMIT 20", query, collection, query);
+    }
+
+    static String relaxedQuery(String query) {
+        if (query.indexOf('"') >= 0 || query.matches("(?is).*(?:^|\\s)(?:-|or\\b).*")) {
+            return "";
+        }
+        return java.util.Arrays.stream(query.toLowerCase(java.util.Locale.ROOT).split("[^a-z0-9_]+"))
+                .filter(term -> term.length() >= 3 && !java.util.Set.of("the", "and", "with", "from", "for",
+                        "what", "when", "how", "are", "why", "this", "that", "was", "has").contains(term))
+                .distinct().limit(16).collect(java.util.stream.Collectors.joining(" OR "));
     }
 
     private static void rank(List<Map<String, Object>> rows, Map<UUID, Candidate> candidates, boolean semantic) {

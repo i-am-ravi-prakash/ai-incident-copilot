@@ -33,7 +33,7 @@ for kind, paths in (("RUNBOOK", sorted((seed / "runbooks").glob("*.md"))),
         with urlopen(request, timeout=10) as response:
             jobs[source_key] = json.load(response)["jobId"]
 
-deadline = time.monotonic() + 180
+deadline = time.monotonic() + (600 if mode == "live" else 180)
 while jobs and time.monotonic() < deadline:
     for source, job in list(jobs.items()):
         request = Request(f"{base}/api/v1/knowledge/ingestions/{job}",

@@ -156,3 +156,32 @@ Moved historical records to docs/development, separated personal study notes, re
 - `./mvnw verify -DskipITs` passed with 11 tests and no skips.
 - `git diff --cached --check` passed. A temporary link and XML check validated 41 relative links and the SVG.
 - Next step is to run full verification with Docker available. No fresh Compose or model runs were performed for this change.
+
+### Live model gate
+- `bash -n scripts/validate-ollama.sh` and `python3 -m py_compile scripts/check-local.py` passed. The new probe distinguishes a valid live observation from a fallback report. Local Ollama image preparation started. Model and retrieval results are pending.
+
+### Retrieval comparison
+- Baseline `./mvnw verify` passed with Docker running. Added strict and relaxed comparisons, a lexical baseline and guard tests for explicit search operators. Run `python3 scripts/score-retrieval.py` after seeding.
+
+### Independent recovery policy
+- Extracted RecoveryPolicy and Captured so authorizing live proposals no longer constructs a demo report. Invalid capacities and out-of-range revisions fail closed. `git diff --check` passed. Recheck against the 40 frozen cases with the citation tests.
+
+### Citation checks
+- Action citations must independently establish the policy decision. Reject repeated references and overlapping support and contradiction. Added a valid-ID counterexample with an unsaturated pool. `git diff --check` passed.
+- `python3 scripts/score-retrieval.py` on 40 demo questions returned Recall@6 of 0.325 semantic, 0.425 lexical, 0.325 strict hybrid and 0.400 relaxed hybrid. Live comparison pending.
+
+### Failure injection
+- Added simultaneous approval versus rejection and a remote APPLIED response with a mismatched hash. `git diff --check` passed. Run the full Testcontainers suite after stopping the isolated model stack to limit memory use.
+
+### Integration and measurement checkpoint
+
+All Compose validation here used an isolated `COMPOSE_PROJECT_NAME=copilot_review` and alternate host ports for PostgreSQL, Kafka and the three Java applications. Existing application volumes were left alone.
+
+- Pulled `nomic-embed-text:v1.5` and `qwen2.5:1.5b` into the Compose Ollama service. `OLLAMA_CHAT_MODEL=qwen2.5:1.5b ./scripts/validate-ollama.sh` verified the embedding shape and ingested 21 documents but failed during chat model loading. Retrying with `OLLAMA_CONTEXT_SIZE=4096` loaded the model and ended with INVESTIGATION_FAILED. No hosted requests were made.
+- `OLLAMA_CHAT_MODEL=qwen2.5:1.5b ./mvnw -pl incident-copilot-app -am -Dtest=OllamaToolProbe -Dsurefire.failIfNoSpecifiedTests=false test` passed in isolation. One native tool request matched the required name and arguments.
+- `python3 scripts/score-retrieval.py` measured 18/40 strict versus 17/40 relaxed hits at six on live vectors. After source diversification a new comparison measured 18/40 strict versus 21/40 hybrid. See [evaluation details](../EVALUATION.md).
+- `./scripts/tracing-demo.sh` and `python3 scripts/check-observability.py` passed. The authenticated viewer page rendered operational steps. Jaeger returned trace `559e76a72ce345a2c1ec08ba37a69346` with all three services. Trace storage is ephemeral.
+- `./mvnw verify` reported 13 component and transport tests and seven integration tests passing. Both the original baseline and the first full feature run logged scheduled work after container shutdown and a fork shutdown timeout. Moved resource cleanup into Spring's context destruction lifecycle for a clean retest.
+- Final `./mvnw verify` passed with 20 tests, zero failures or skips and no teardown errors or fork timeout. `python3 scripts/validate-evaluation.py` passed for all 40 cases and labels. `git diff origin/master --check` passed.
+- `./scripts/dev-up.sh --mode demo`, `python3 scripts/seed-knowledge.py`, `./scripts/demo.sh --scenario db-pool`, `./scripts/demo.sh --scenario downstream-timeout` and `./scripts/demo.sh --scenario poison-message` passed. Both recoveries verified and the invalid event escalated. `./scripts/evaluate.sh --mode demo --max-cases 5` recorded five outcomes with no failures or policy violations. Stopped the isolated services and retained the local volumes.
+- Next step is an end-to-end live retest with more inference capacity. Only the real embedding retrieval comparison and the isolated chat tool-selection probe have passed the live checks.

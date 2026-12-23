@@ -23,3 +23,13 @@ Set `OLLAMA_CHAT_MODEL` for the local chat model. For hosted chat, provide an ap
 ## Containerized Ollama
 
 An opt-in Linux container profile supplies Ollama if no native runtime is available. Run `./scripts/setup.sh`, then `docker compose --profile ollama up -d ollama`, and use `docker compose exec ollama ollama pull qwen2.5:7b` and `docker compose exec ollama ollama pull nomic-embed-text:v1.5`. Set `OLLAMA_BASE_URL=http://ollama:11434` for the copilot container. Native Ollama can use macOS acceleration. The container profile has no GPU mapping, so verify local inference latency and adjust the model for your hardware.
+
+After pulling both models into the Compose service, run `./scripts/validate-ollama.sh`. Set `OLLAMA_CHAT_MODEL` to the exact installed tag for a smaller model. The script reads the served model digests, probes for a finite nonzero 768-dimensional vector, starts the application in live mode, seeds the collection and requires a model observation citing MCP evidence. A fallback report fails this check. This probe does not score factual accuracy or invoke a recovery action.
+
+For a CPU-only Compose host with limited memory, the Ollama service defaults to one loaded model and one parallel request. Switching between chat and embeddings can require reloading weights. Set `OLLAMA_CONTEXT_SIZE=4096` for a smaller context during a smoke test. The default is 16384 and the supported range is 4096 to 16384. A small window can truncate tool history. Treat missing citations as a failed check.
+
+To isolate provider compatibility, start only the Ollama service with the desired model pulled. The following explicit test uses the application's actual Spring AI adapter and tool schemas. It requires exactly one native database metrics call with an empty argument object. It does not execute that tool or validate a complete investigation.
+
+```bash
+OLLAMA_CHAT_MODEL=qwen2.5:1.5b ./mvnw -pl incident-copilot-app -am -Dtest=OllamaToolProbe -Dsurefire.failIfNoSpecifiedTests=false test
+```

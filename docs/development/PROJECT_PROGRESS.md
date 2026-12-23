@@ -146,3 +146,13 @@ Next: wait for pinned images, inspect the integration and Compose startup outcom
 - A local authenticated HTTP check verified final severity/state filtering, repeat knowledge submission and a 409 on key/content conflict. A telemetry credential was refused by the executor API. A valid request with a stale revision returned 409 and produced no remote operation record. The check exited 0.
 - `docker compose config --quiet`, `docker compose --profile ollama config --quiet`, `bash -n scripts/*.sh`, `python3 -m py_compile scripts/*.py`, and `python3 scripts/validate-evaluation.py` exited 0. Local model weights and replay output are outside the tracked deliverable.
 - With the optional Ollama profile present and default startup discovering the published ports from Compose, `./scripts/dev-down.sh`, `./scripts/dev-up.sh --mode demo`, and `./scripts/smoke.sh --mode demo` all exited 0. The running demo is available at `http://127.0.0.1:8080/ui/incidents`. The generated configuration and database volumes remain available.
+
+### Documentation and repository cleanup
+
+Moved historical records to docs/development, separated personal study notes, removed the IDE starter class and stopped tracking IntelliJ metadata. Added the incident walkthrough and documented the distinction between scripted checks and live validation.
+
+- `python3 scripts/validate-evaluation.py` passed for 40 distinct cases and 40 labels.
+- `./mvnw verify` initially stopped at the socket test in a restricted environment. With socket access, Testcontainers could not find a running Docker daemon.
+- `./mvnw verify -DskipITs` passed with 11 tests and no skips.
+- `git diff --cached --check` passed. A temporary link and XML check validated 41 relative links and the SVG.
+- Next step is to run full verification with Docker available. No fresh Compose or model runs were performed for this change.

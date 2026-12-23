@@ -17,4 +17,4 @@ If startup returns an unavailable Docker socket, start Docker Desktop. If an end
 
 The browser console includes knowledge ingestion and inspection, immutable source views and replay result inspection. Evaluation requests can be initiated from the local runner.
 
-On 2026-11-26 the default Compose startup, smoke and all three scenarios passed. The pool and gateway scenarios resolved on fresh verification samples. The poison scenario escalated. A separate restart preserved completed run and operation identities and report checksums. See [the progress checkpoint](../PROJECT_PROGRESS.md) for commands, limitations and the live-model gates.
+On 2026-11-26 the default Compose startup, smoke and all three scenarios passed. The pool and gateway scenarios resolved on fresh verification samples. The poison scenario escalated. A separate restart preserved completed run and operation identities and report checksums. See [the progress checkpoint](development/PROJECT_PROGRESS.md) for commands, limitations and the live-model gates.

@@ -215,19 +215,24 @@ public class KnowledgeStore {
         rank(lexical, candidates, false);
         var selected = new ArrayList<SearchHit>();
         var perDocument = new HashMap<UUID, Integer>();
-        for (var candidate : candidates.values().stream().sorted(Comparator.comparingDouble(Candidate::rank)
+        var ranked = candidates.values().stream().sorted(Comparator.comparingDouble(Candidate::rank)
                 .reversed().thenComparing(c -> c.fields().get("source_key").toString())
-                .thenComparingInt(c -> (int) c.fields().get("start_offset"))).toList()) {
-            UUID document = (UUID) candidate.fields().get("document_id");
-            var hit = candidate.hit();
-            boolean overlaps = selected.stream().anyMatch(existing -> existing.documentId().equals(document)
-                    && existing.start() < hit.end() && hit.start() < existing.end());
-            if (!overlaps && perDocument.getOrDefault(document, 0) < 2) {
-                selected.add(hit);
-                perDocument.merge(document, 1, Integer::sum);
-            }
-            if (selected.size() == 6) {
-                break;
+                .thenComparingInt(c -> (int) c.fields().get("start_offset"))).toList();
+        // Prefer distinct sources before allocating a second chunk to any document.
+        int firstLimit = strategy == Strategy.HYBRID ? 1 : 2;
+        for (int limit = firstLimit; limit <= 2; limit++) {
+            for (var candidate : ranked) {
+                UUID document = (UUID) candidate.fields().get("document_id");
+                var hit = candidate.hit();
+                boolean overlaps = selected.stream().anyMatch(existing -> existing.documentId().equals(document)
+                        && existing.start() < hit.end() && hit.start() < existing.end());
+                if (!overlaps && perDocument.getOrDefault(document, 0) < limit) {
+                    selected.add(hit);
+                    perDocument.merge(document, 1, Integer::sum);
+                }
+                if (selected.size() == 6) {
+                    return List.copyOf(selected);
+                }
             }
         }
         return List.copyOf(selected);
@@ -241,7 +246,7 @@ public class KnowledgeStore {
     }
 
     static String relaxedQuery(String query) {
-        if (query.indexOf(34) >= 0 || query.matches("(?is).*(?:^|\\s)(?:-|or\\b).*")) {
+        if (query.indexOf('"') >= 0 || query.matches("(?is).*(?:^|\\s)(?:-|or\\b).*")) {
             return "";
         }
         return java.util.Arrays.stream(query.toLowerCase(java.util.Locale.ROOT).split("[^a-z0-9_]+"))

@@ -30,7 +30,9 @@ class FrozenReplayPolicyTest {
                 var report = ScriptedInvestigator.report(evidence);
                 Map<UUID, String> sources = new HashMap<>();
                 evidence.forEach((source, item) -> sources.put(item.id(), source));
-                report.validate(sources);
+                var captured = new HashMap<UUID, com.fasterxml.jackson.databind.JsonNode>();
+                evidence.values().forEach(item -> captured.put(item.id(), item.data()));
+                report.validateEvidence(sources, captured);
                 var allowed = new HashSet<String>();
                 label.path("allowedActions").forEach(action -> allowed.add(action.asText()));
                 assertThat(report.recommendedActions().stream().map(action -> action.actionType().name()).toList())

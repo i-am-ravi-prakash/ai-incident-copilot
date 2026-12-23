@@ -168,6 +168,11 @@ class IntakeDatabaseIT {
         UUID newVersion = (UUID) knowledge.job(next).get("version_id");
         assertThat(newVersion).isNotEqualTo(oldVersion);
         assertThat(knowledge.version(doc, oldVersion)).containsEntry("content", old.content());
+        String prose = "why new_acquisition_marker missingterm";
+        assertThat(knowledge.search(prose, KnowledgeStore.Strategy.STRICT_HYBRID))
+                .allSatisfy(hit -> assertThat(hit.lexicalRank()).isNull());
+        assertThat(knowledge.search(prose, KnowledgeStore.Strategy.HYBRID))
+                .anySatisfy(hit -> assertThat(hit.lexicalRank()).isEqualTo(1));
         assertThat(knowledge.search("new_acquisition_marker", false)).isNotEmpty()
                 .allSatisfy(hit -> assertThat(hit.versionId()).isEqualTo(newVersion));
     }

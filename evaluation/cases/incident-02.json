@@ -1,0 +1,30 @@
+{
+  "id": "incident-02",
+  "version": "services-v2",
+  "question": "Price lookup on a discontinued offer",
+  "service": "catalog",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "NullPointerException at Price.run(Price.java:9)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Price.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Price.java",
+        "lines": [
+          "9 offer.price();"
+        ]
+      }
+    }
+  }
+}

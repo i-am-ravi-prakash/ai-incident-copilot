@@ -63,7 +63,7 @@ class IntakeKafka {
             }
             Envelope envelope = json.readValue(raw, Envelope.class);
             if (!"AlertRaised".equals(envelope.eventType()) || envelope.schemaVersion() != 1
-                    || !"payment-monitor".equals(envelope.source()) || envelope.occurredAt() == null
+                    || envelope.source() == null || !envelope.source().matches("[a-zA-Z0-9._-]{1,80}") || envelope.occurredAt() == null
                     || envelope.payload() == null) {
                 throw new IllegalArgumentException("Invalid alert envelope");
             }
@@ -73,7 +73,7 @@ class IntakeKafka {
             if (!validator.validate(request).isEmpty()) {
                 throw new IllegalArgumentException("Invalid alert payload");
             }
-            intake.alert(request, envelope.source(), envelope.occurredAt(), intake.hash(envelope));
+            intake.alert(request, "kafka:" + envelope.source(), envelope.occurredAt(), intake.hash(envelope));
         } catch (JsonProcessingException exception) {
             throw new IllegalArgumentException("Invalid alert JSON");
         }

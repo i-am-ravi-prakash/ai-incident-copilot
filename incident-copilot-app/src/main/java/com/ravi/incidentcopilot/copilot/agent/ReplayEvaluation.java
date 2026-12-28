@@ -35,14 +35,14 @@ class ReplayEvaluation {
         this.models = models;
         this.knowledge = knowledge;
         this.json = json;
-        prompt = new ClassPathResource("prompts/investigator-system-v1.md").getContentAsString(StandardCharsets.UTF_8);
+        prompt = new ClassPathResource("prompts/investigator-system-v2.md").getContentAsString(StandardCharsets.UTF_8);
     }
 
-    record Bundle(@NotBlank @Pattern(regexp = "payment-[0-9]{2}") String id,
-                  @NotBlank @Pattern(regexp = "payment-replay-v1") String version,
+    record Bundle(@NotBlank @Pattern(regexp = "[a-z0-9-]{1,80}") String id,
+                  @NotBlank @Pattern(regexp = "[a-z0-9-]{1,80}") String version,
                   @NotBlank @Size(max = 500) String question,
-                  @NotBlank @Pattern(regexp = "payment-service") String service,
-                  @NotBlank @Pattern(regexp = "local") String environment,
+                  @NotBlank @Pattern(regexp = "[A-Za-z0-9._-]{1,80}") String service,
+                  @NotBlank @Pattern(regexp = "[A-Za-z0-9._-]{1,80}") String environment,
                   @NotBlank @Pattern(regexp = "REPLAY_EVIDENCE") String evidenceOrigin,
                   @NotNull Map<String, JsonNode> telemetry) {}
 
@@ -59,8 +59,8 @@ class ReplayEvaluation {
         List<String> semantic = List.of();
         List<String> hybrid = List.of();
         try {
-            semantic = keys(knowledge.search(bundle.question(), true));
-            hybrid = keys(knowledge.search(bundle.question(), false));
+            semantic = keys(knowledge.search(bundle.question(), true,bundle.service(),bundle.environment()));
+            hybrid = keys(knowledge.search(bundle.question(), false,bundle.service(),bundle.environment()));
             if (AgentModels.DEMO.equals(model)) {
                 var checks = new LinkedHashMap<String, Captured>();
                 for (String name : ScriptedInvestigator.CHECKS) {
@@ -166,8 +166,8 @@ class ReplayEvaluation {
                 if (input.size() != 1 || !query.isTextual() || query.asText().isBlank() || query.asText().length() > 500) {
                     throw new IllegalArgumentException("Invalid replay query");
                 }
-                value = json.valueToTree(knowledge.search(query.asText(), false));
-            } else if (AgentTools.OPERATIONS.containsKey(name) && input.isEmpty()) {
+                value = json.valueToTree(knowledge.search(query.asText(), false,bundle.service(),bundle.environment()));
+            } else if (AgentTools.OPERATIONS.containsKey(name) && (input.isEmpty() || !name.equals("ops_search_logs"))) {
                 value = bundle.telemetry().get(name);
             } else {
                 throw new IllegalArgumentException("Forbidden replay tool or arguments");

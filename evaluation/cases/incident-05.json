@@ -1,0 +1,30 @@
+{
+  "id": "incident-05",
+  "version": "services-v2",
+  "question": "Thumbnail missing for a variant",
+  "service": "catalog",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "NullPointerException at Image.run(Image.java:12)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Image.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Image.java",
+        "lines": [
+          "12 photo.href();"
+        ]
+      }
+    }
+  }
+}

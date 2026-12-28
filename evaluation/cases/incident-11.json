@@ -1,0 +1,30 @@
+{
+  "id": "incident-11",
+  "version": "services-v2",
+  "question": "Notification delayed despite available worker",
+  "service": "notifications",
+  "environment": "staging",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "TimeoutException at Sender.run(Sender.java:18)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Sender.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Sender.java",
+        "lines": [
+          "18 send(200);"
+        ]
+      }
+    }
+  }
+}

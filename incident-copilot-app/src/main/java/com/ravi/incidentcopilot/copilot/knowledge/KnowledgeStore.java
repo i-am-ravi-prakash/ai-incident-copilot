@@ -1,7 +1,9 @@
 package com.ravi.incidentcopilot.copilot.knowledge;
 
+import com.ravi.incidentcopilot.contracts.Redact;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ravi.incidentcopilot.contracts.ServiceRegistry;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -28,12 +30,13 @@ public class KnowledgeStore {
     private static final String SCOPE = """
             FROM document_chunks c JOIN knowledge_versions v ON v.id = c.version_id
             JOIN knowledge_documents d ON d.id = v.document_id AND d.published_version = v.id
-            WHERE d.collection_id = ? AND d.service = 'payment-service' AND d.environment = 'local'
+            WHERE d.collection_id = ? AND d.service = ? AND d.environment = ?
             """;
     private static final String COLUMNS = """
             SELECT c.id, c.version_id, d.id AS document_id, d.source_key, v.title, c.heading,
                    c.start_offset, c.end_offset, c.chunk_text,
             """;
+    private final ServiceRegistry registry;
     private final KnowledgeEmbedding embeddings;
     private final JdbcTemplate db;
     private final ObjectMapper json;
@@ -41,7 +44,8 @@ public class KnowledgeStore {
     private final String collection;
 
     KnowledgeStore(KnowledgeEmbedding embeddings, JdbcTemplate db, ObjectMapper json,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager, ServiceRegistry registry) {
+        this.registry=registry;
         this.embeddings = embeddings;
         this.db = db;
         this.json = json;
@@ -52,7 +56,14 @@ public class KnowledgeStore {
 
     public record Input(@NotBlank @Pattern(regexp = "[a-z0-9-]{1,80}") String sourceKey,
             @NotBlank @Size(max = 160) String title, @NotBlank @Pattern(regexp = "RUNBOOK|PAST_INCIDENT|TOPOLOGY") String kind,
-            @NotBlank @Size(max = 32000) String content) {}
+            @NotBlank @Size(max = 32000) String content, @NotBlank String service, @NotBlank String environment) {}
+
+    private void check(String service,String environment) {
+        try { registry.require(service,environment); }
+        catch (IllegalArgumentException invalid) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid knowledge scope");
+        }
+    }
 
     public UUID enqueue(Input input, String principal, String key) {
         if (key == null || !key.matches("[A-Za-z0-9._:-]{1,128}")) {
@@ -79,7 +90,9 @@ public class KnowledgeStore {
     }
 
     public UUID enqueue(Input input) {
-        String body = encode(input);
+        check(input.service(),input.environment());
+        String body = encode(new Input(input.sourceKey(), Redact.text(input.title()), input.kind(),
+                Redact.text(input.content()), input.service(), input.environment()));
         String checksum = digest(body);
         db.update("""
                 INSERT INTO embedding_collections VALUES (?,?,?,?,?,?,?) ON CONFLICT DO NOTHING
@@ -108,7 +121,6 @@ public class KnowledgeStore {
                        v.id AS version_id, v.checksum, v.title, v.kind, v.content
                 FROM knowledge_documents d JOIN knowledge_versions v ON d.id = v.document_id
                 WHERE d.id = ? AND v.id = ? AND d.collection_id = ?
-                  AND d.service = 'payment-service' AND d.environment = 'local'
                 """, document, version, collection);
     }
 
@@ -160,12 +172,12 @@ public class KnowledgeStore {
         }
         db.update("""
                 INSERT INTO knowledge_documents (id,source_key,service,environment,collection_id)
-                VALUES (?,?,'payment-service','local',?) ON CONFLICT DO NOTHING
-                """, UUID.randomUUID(), input.sourceKey(), collection);
+                VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING
+                """, UUID.randomUUID(), input.sourceKey(), input.service(), input.environment(), collection);
         UUID document = db.queryForObject("""
                 SELECT id FROM knowledge_documents WHERE source_key=? AND collection_id=?
-                AND service='payment-service' AND environment='local' FOR UPDATE
-                """, UUID.class, input.sourceKey(), collection);
+                AND service=? AND environment=? FOR UPDATE
+                """, UUID.class, input.sourceKey(), collection, input.service(), input.environment());
         UUID version = UUID.randomUUID();
         int added = db.update("""
                 INSERT INTO knowledge_versions (id,document_id,checksum,title,kind,content)
@@ -190,24 +202,25 @@ public class KnowledgeStore {
                 """, document, version, job.id());
     }
 
-    public List<SearchHit> search(String query, boolean semanticOnly) {
-        return search(query, semanticOnly ? Strategy.SEMANTIC : Strategy.HYBRID);
+    public List<SearchHit> search(String query, boolean semanticOnly,String service,String environment) {
+        return search(query, semanticOnly ? Strategy.SEMANTIC : Strategy.HYBRID,service,environment);
     }
 
     public enum Strategy { SEMANTIC, LEXICAL, STRICT_HYBRID, HYBRID }
 
-    public List<SearchHit> search(String query, Strategy strategy) {
+    public List<SearchHit> search(String query, Strategy strategy,String service,String environment) {
+        check(service,environment);
         List<Map<String, Object>> semantic = strategy == Strategy.LEXICAL ? List.of() :
                 db.queryForList(COLUMNS + "c.embedding OPERATOR(public.<=>) CAST(? AS public.vector) AS score "
                         + SCOPE + " ORDER BY score ASC, d.source_key, c.start_offset LIMIT 20",
-                        embeddings.vector(query, true), collection);
-        List<Map<String, Object>> lexical = strategy == Strategy.SEMANTIC ? List.of() : lexical(query);
+                        embeddings.vector(query, true), collection,service,environment);
+        List<Map<String, Object>> lexical = strategy == Strategy.SEMANTIC ? List.of() : lexical(query,service,environment);
         // A natural-language question often contains terms absent from an otherwise useful chunk.
         // Preserve explicit web-search operators and prefer strict matches whenever possible.
         if (lexical.isEmpty() && (strategy == Strategy.HYBRID || strategy == Strategy.LEXICAL)) {
             String relaxed = relaxedQuery(query);
             if (!relaxed.isBlank()) {
-                lexical = lexical(relaxed);
+                lexical = lexical(relaxed,service,environment);
             }
         }
         var candidates = new HashMap<UUID, Candidate>();
@@ -238,11 +251,11 @@ public class KnowledgeStore {
         return List.copyOf(selected);
     }
 
-    private List<Map<String, Object>> lexical(String query) {
+    private List<Map<String, Object>> lexical(String query,String service,String environment) {
         return db.queryForList(COLUMNS
                 + "ts_rank_cd(c.search_vector,websearch_to_tsquery('simple',?)) AS score " + SCOPE
                 + " AND c.search_vector @@ websearch_to_tsquery('simple',?)"
-                + " ORDER BY score DESC,d.source_key,c.start_offset LIMIT 20", query, collection, query);
+                + " ORDER BY score DESC,d.source_key,c.start_offset LIMIT 20", query, collection,service,environment,query);
     }
 
     static String relaxedQuery(String query) {

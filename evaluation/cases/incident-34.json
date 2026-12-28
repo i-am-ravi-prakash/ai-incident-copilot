@@ -1,0 +1,30 @@
+{
+  "id": "incident-34",
+  "version": "services-v2",
+  "question": "Two conflicting exceptions during waiting for an acknowledgement",
+  "service": "notifications",
+  "environment": "staging",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "TimeoutException at Queue.run(Queue.java:41) caused by NullPointerException"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Queue.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Queue.java",
+        "lines": [
+          "41 waitForAck(1000);"
+        ]
+      }
+    }
+  }
+}

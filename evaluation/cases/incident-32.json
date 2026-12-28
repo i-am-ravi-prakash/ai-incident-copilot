@@ -1,0 +1,30 @@
+{
+  "id": "incident-32",
+  "version": "services-v2",
+  "question": "Captured revision ends before the failure line during retry budget expired during dispatch",
+  "service": "notifications",
+  "environment": "staging",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "TimeoutException at Retry.run(Retry.java:39)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Retry.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Retry.java",
+        "lines": [
+          "1 class Retry"
+        ]
+      }
+    }
+  }
+}

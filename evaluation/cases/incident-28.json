@@ -1,0 +1,30 @@
+{
+  "id": "incident-28",
+  "version": "services-v2",
+  "question": "Incomplete trace missing a line number during category breadcrumb lacks parent",
+  "service": "catalog",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "NullPointerException in Category.java"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Category.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Category.java",
+        "lines": [
+          "35 parent.label();"
+        ]
+      }
+    }
+  }
+}

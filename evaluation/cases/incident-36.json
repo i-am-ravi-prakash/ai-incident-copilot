@@ -1,0 +1,30 @@
+{
+  "id": "incident-36",
+  "version": "services-v2",
+  "question": "Mismatched class after a rename during device push service delay",
+  "service": "notifications",
+  "environment": "staging",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "TimeoutException at Push.run(Push.java:43)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Legacy.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Legacy.java",
+        "lines": [
+          "43 push(400);"
+        ]
+      }
+    }
+  }
+}

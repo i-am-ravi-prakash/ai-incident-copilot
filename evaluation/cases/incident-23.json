@@ -1,0 +1,30 @@
+{
+  "id": "incident-23",
+  "version": "services-v2",
+  "question": "Truncated exception without a frame during sort fails for an incomplete item",
+  "service": "catalog",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "NullPointerException in Sorting"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Sorting.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Sorting.java",
+        "lines": [
+          "30 entry.key();"
+        ]
+      }
+    }
+  }
+}

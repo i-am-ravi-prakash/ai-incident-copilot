@@ -13,25 +13,31 @@ import java.security.Principal;
 @Controller
 class SupportBrowser {
     private final KnowledgeStore knowledge;
+    private final com.ravi.incidentcopilot.contracts.ServiceRegistry registry;
     private final JdbcTemplate db;
 
-    SupportBrowser(KnowledgeStore knowledge, JdbcTemplate db) {
+    SupportBrowser(KnowledgeStore knowledge, JdbcTemplate db,com.ravi.incidentcopilot.contracts.ServiceRegistry registry) {
+        this.registry=registry;
         this.knowledge = knowledge;
         this.db = db;
     }
 
     @GetMapping("/ui/knowledge")
-    String knowledge(@RequestParam(defaultValue = "") String query,
+    String knowledge(@RequestParam(defaultValue = "") String query, @RequestParam(defaultValue="") String scope,
                      @RequestParam(required = false) UUID job, Model model, HttpServletRequest request) {
         if (query.length() > 500) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.BAD_REQUEST, "Query too long");
         }
         model.addAttribute("query", query);
+        model.addAttribute("targets",registry.all());
+        model.addAttribute("scope",scope);
         model.addAttribute("formKey", UUID.randomUUID());
         model.addAttribute("operator", request.isUserInRole("OPERATOR"));
         if (!query.isBlank()) {
-            model.addAttribute("hits", knowledge.search(query, false));
+            var target=registry.all().stream().filter(v->v.key().equals(scope)).findFirst().orElseThrow(
+                    ()->new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST));
+            model.addAttribute("hits", knowledge.search(query,false,target.service(),target.environment()));
         }
         if (job != null) {
             model.addAttribute("job", knowledge.job(job));

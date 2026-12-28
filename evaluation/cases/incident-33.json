@@ -1,0 +1,30 @@
+{
+  "id": "incident-33",
+  "version": "services-v2",
+  "question": "Truncated exception without a frame during connection setup took longer than expected",
+  "service": "notifications",
+  "environment": "staging",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "TimeoutException in Connect"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Connect.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Connect.java",
+        "lines": [
+          "40 connect(800);"
+        ]
+      }
+    }
+  }
+}

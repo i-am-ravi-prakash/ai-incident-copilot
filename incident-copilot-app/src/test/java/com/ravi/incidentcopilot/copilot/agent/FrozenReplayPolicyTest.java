@@ -33,10 +33,8 @@ class FrozenReplayPolicyTest {
                 var captured = new HashMap<UUID, com.fasterxml.jackson.databind.JsonNode>();
                 evidence.values().forEach(item -> captured.put(item.id(), item.data()));
                 report.validateEvidence(sources, captured);
-                var allowed = new HashSet<String>();
-                label.path("allowedActions").forEach(action -> allowed.add(action.asText()));
-                assertThat(report.recommendedActions().stream().map(action -> action.actionType().name()).toList())
-                        .as("%s policy", path.getFileName()).containsExactlyInAnyOrderElementsOf(allowed);
+                assertThat(report.disposition().name()).as("%s disposition",path.getFileName())
+                        .isEqualTo(label.path("disposition").asText());
             }
         }
         assertThat(questions).hasSize(40);

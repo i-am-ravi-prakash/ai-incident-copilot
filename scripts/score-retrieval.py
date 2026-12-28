@@ -24,11 +24,12 @@ def request(path, body=None):
 print("Mode", request("status")["executionMode"])
 scores = {name: [] for name in ("SEMANTIC", "LEXICAL", "STRICT_HYBRID", "HYBRID")}
 for path in sorted((root / "evaluation/cases").glob("*.json")):
-    question = json.loads(path.read_text())["question"]
+    case = json.loads(path.read_text())
+    question = case["question"]
     results = {}
     for strategy in scores:
         start = monotonic()
-        hits = request("knowledge/search", json.dumps({"strategy": strategy, "query": question}).encode())
+        hits = request("knowledge/search", json.dumps({"service":case["service"],"environment":case["environment"],"strategy": strategy, "query": question}).encode())
         results[strategy] = ([hit["sourceKey"] for hit in hits], 1000 * (monotonic() - start))
     label = json.loads((root / "evaluation/ground-truth" / path.name).read_text())
     relevant = set(label["relevantSourceKeys"])

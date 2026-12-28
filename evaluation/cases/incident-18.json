@@ -1,0 +1,30 @@
+{
+  "id": "incident-18",
+  "version": "services-v2",
+  "question": "Mail relay does not respond",
+  "service": "notifications",
+  "environment": "staging",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "TimeoutException at Email.run(Email.java:25)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Email.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Email.java",
+        "lines": [
+          "25 relay(750);"
+        ]
+      }
+    }
+  }
+}

@@ -3,8 +3,9 @@ package com.ravi.incidentcopilot.copilot.agent;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.ravi.incidentcopilot.contracts.SimulatorContract.Action;
-import com.ravi.incidentcopilot.copilot.remediation.RecoveryService;
+import com.ravi.incidentcopilot.contracts.ServiceRegistry;
+import com.ravi.incidentcopilot.contracts.Redact;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -42,7 +43,7 @@ class AgentWorker {
     private final ObjectMapper json;
     private final AgentTools tools;
     private final AgentModels models;
-    private final RecoveryService recovery;
+    private final ServiceRegistry registry;
     private final TransactionTemplate transaction;
     private final UUID owner = UUID.randomUUID();
     private final String prompt;
@@ -54,7 +55,7 @@ class AgentWorker {
     private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
     private final Map<UUID, Run> active = new ConcurrentHashMap<>();
 
-    AgentWorker(JdbcTemplate db, ObjectMapper json, AgentTools tools, AgentModels models, RecoveryService recovery,
+    AgentWorker(JdbcTemplate db, ObjectMapper json, AgentTools tools, AgentModels models, ServiceRegistry registry,
                 PlatformTransactionManager tx, @Value("${MAX_MODEL_TURNS:8}") int maxTurns,
                 @Value("${MAX_TOOL_CALLS:12}") int maxTools,
                 @Value("${MAX_CONCURRENT_INVESTIGATIONS:2}") int concurrency) throws IOException {
@@ -62,18 +63,18 @@ class AgentWorker {
         this.json = json;
         this.tools = tools;
         this.models = models;
-        this.recovery = recovery;
+        this.registry = registry;
         transaction = new TransactionTemplate(tx);
         this.maxTurns = Math.clamp(maxTurns, 1, 8);
         this.maxTools = Math.clamp(maxTools, 1, 12);
         admission = new Semaphore(Math.clamp(concurrency, 1, 4));
-        prompt = new ClassPathResource("prompts/investigator-system-v1.md").getContentAsString(StandardCharsets.UTF_8);
+        prompt = new ClassPathResource("prompts/investigator-system-v2.md").getContentAsString(StandardCharsets.UTF_8);
         repairPrompt = new ClassPathResource("prompts/report-repair-v1.md").getContentAsString(StandardCharsets.UTF_8);
         String schema = new ClassPathResource("prompts/report-schema-v1.json").getContentAsString(StandardCharsets.UTF_8);
         promptHash = digest(prompt + repairPrompt + schema);
     }
 
-    record Run(UUID id, long fence, String config, String question, Instant start, Instant end, Instant deadline) {}
+    record Run(UUID id, long fence, String config, String question, Instant start, Instant end, Instant deadline, String mapping) {}
     record ToolResult(JsonNode response, Captured captured) {}
 
     @Scheduled(fixedDelay = 750)
@@ -109,18 +110,23 @@ class AgentWorker {
                 ), claimed AS (
                     UPDATE investigations i SET state='RUNNING',fence=i.fence+1,lease_owner=?,
                     lease_expires_at=now()+interval '150 seconds', started_at=COALESCE(started_at,now()),
-                    prompt_version='investigator-v1',prompt_hash=?,updated_at=now()
+                    prompt_version='investigator-v2',prompt_hash=?,updated_at=now()
                     FROM candidate WHERE i.id=candidate.id RETURNING i.*
                 )
-                SELECT c.id,c.fence,c.model_config_id,COALESCE(c.followup_question,i.question),i.window_start,i.window_end,c.started_at
+                SELECT c.id,c.fence,c.model_config_id,concat(i.summary,' ',COALESCE(c.followup_question,i.question)),i.window_start,i.window_end,c.started_at,i.mapping::text
                 FROM claimed c JOIN incidents i ON i.id=c.incident_id
                 """, (row, index) -> new Run(row.getObject(1, UUID.class), row.getLong(2), row.getString(3),
                 row.getString(4), row.getTimestamp(5).toInstant(), row.getTimestamp(6).toInstant(),
-                row.getTimestamp(7).toInstant().plusSeconds(AgentModels.OLLAMA.equals(row.getString(3)) ? 600 : 180)),
+                row.getTimestamp(7).toInstant().plusSeconds(AgentModels.OLLAMA.equals(row.getString(3)) ? 600 : 180),row.getString(8)),
                 models.mode(), owner, promptHash);
         for (Run run : runs) {
             active.put(run.id(), run);
             try (var trace = MDC.putCloseable("traceId", run.id().toString())) {
+                var target = scope(run);
+                if (!target.equals(registry.require(target.service(),target.environment()))) {
+                    finish(run,Report.insufficient("Registered revision or scope changed. Submit a new incident."),"SCOPE_CHANGED");
+                    continue;
+                }
                 Report report = AgentModels.DEMO.equals(run.config()) ? scripted(run) : nativeChat(run);
                 validateEvidence(run, report);
                 finish(run, report, null);
@@ -137,18 +143,25 @@ class AgentWorker {
         }
     }
 
+    private ServiceRegistry.Target scope(Run run) {
+        try {
+            return json.readValue(run.mapping(),ServiceRegistry.Target.class);
+        } catch (IOException failure) {
+            throw new IllegalStateException("Invalid scope",failure);
+        }
+    }
+
     private Report scripted(Run run) {
         var checks = new LinkedHashMap<String, Captured>();
-        for (String name : ScriptedInvestigator.CHECKS) {
-            var result = invoke(run, name, "{}");
-            if (result.captured() != null) {
-                checks.put(name, result.captured());
-            }
-        }
-        var result = invoke(run, AgentTools.KNOWLEDGE, encode(Map.of("query", ScriptedInvestigator.query(checks))));
-        if (result.captured() != null) {
-            checks.put(AgentTools.KNOWLEDGE, result.captured());
-        }
+        java.util.function.BiFunction<String,Map<String,Object>,Captured> call = (name,args) -> {
+            var result = invoke(run,name,encode(args)).captured();
+            if (result != null) checks.put(name,result);
+            return result;
+        };
+        var logs = call.apply("ops_search_logs",Map.of());
+        StackFrame.capture(logs,call);
+        call.apply("code_changes",Map.of());
+        call.apply(AgentTools.KNOWLEDGE, Map.of("query",ScriptedInvestigator.query(checks)));
         return ScriptedInvestigator.report(checks);
     }
 
@@ -156,8 +169,8 @@ class AgentWorker {
         var model = models.connect(run.config());
         List<Message> messages = new ArrayList<>();
         messages.add(new SystemMessage(prompt));
-        messages.add(new UserMessage(encode(Map.of("question", run.question(), "service", "payment-service",
-                "environment", "local", "windowStart", run.start(), "windowEnd", run.end()))));
+        messages.add(new UserMessage(encode(Map.of("question", Redact.text(run.question()), "service", scope(run).service(),
+                "environment", scope(run).environment(), "revision", scope(run).revision(), "deploymentConfirmed",scope(run).deployed(), "windowStart", run.start(), "windowEnd", run.end()))));
         var earlier = db.queryForList("""
                 SELECT id,source,excerpt::text FROM evidence_items
                 WHERE investigation_id=? ORDER BY captured_at LIMIT 12
@@ -170,6 +183,7 @@ class AgentWorker {
                 messages.add(new UserMessage("Earlier captured untrusted evidence for this run: " + captured));
             }
         }
+        boolean enriched = false;
         while (true) {
             int number = reserve(run, true);
             if (messages.stream().mapToInt(message -> message.getText() == null ? 0 : message.getText().length()).sum() > 35000) {
@@ -205,7 +219,20 @@ class AgentWorker {
                 var results = new ArrayList<ToolResponseMessage.ToolResponse>();
                 for (var call : output.getToolCalls()) {
                     var result = invoke(run, call.name(), call.arguments());
-                    results.add(new ToolResponseMessage.ToolResponse(call.id(), call.name(), result.response().toString()));
+                    var responseData = result.response();
+                    // A small model may stop after logs. Attach one unambiguous frame under the same tool budget.
+                    if (!enriched && "ops_search_logs".equals(call.name()) && StackFrame.first(result.captured())!=null
+                            && maxTools >= 5) {
+                        enriched = true;
+                        var additional = new LinkedHashMap<String, JsonNode>();
+                        StackFrame.capture(result.captured(),(tool,input) -> {
+                            var read = invoke(run,tool,encode(input));
+                            additional.put(tool,read.response());
+                            return read.captured();
+                        });
+                        responseData=json.valueToTree(Map.of("logs",responseData,"sourceContext",additional));
+                    }
+                    results.add(new ToolResponseMessage.ToolResponse(call.id(), call.name(), responseData.toString()));
                 }
                 messages.add(output);
                 messages.add(ToolResponseMessage.builder().responses(results).build());
@@ -245,7 +272,7 @@ class AgentWorker {
             if (raw == null || raw.length() > 2048) {
                 throw new IllegalArgumentException("Tool input too long");
             }
-            JsonNode data = tools.invoke(name, json.readTree(raw), run.start(), run.end());
+            JsonNode data = tools.invoke(name, json.readTree(raw), run.start(), run.end(), scope(run));
             if (data == null || data.toString().length() > 11000) {
                 throw new IllegalArgumentException("Tool result missing or beyond context limit");
             }
@@ -338,9 +365,7 @@ class AgentWorker {
 
     private void finish(Run run, Report report, String error) {
         transaction.executeWithoutResult(tx -> {
-            Long revision = approvedRevision(run, report);
-            String state = revision != null ? "WAITING_APPROVAL"
-                    : report.disposition() == Report.Disposition.ANALYSIS_COMPLETE ? "ANALYSIS_COMPLETE" : "ESCALATED";
+            String state = report.disposition() == Report.Disposition.ANALYSIS_COMPLETE ? "ANALYSIS_COMPLETE" : "ESCALATED";
             int updated = db.update("""
                     UPDATE investigations SET state=?,error_code=?,lease_owner=NULL,lease_expires_at=NULL,updated_at=now(),
                     provider=?,chat_model=?
@@ -349,31 +374,8 @@ class AgentWorker {
             if (updated == 1) {
                 db.update("INSERT INTO reports(investigation_id,version,body) VALUES (?,1,CAST(? AS jsonb))",
                         run.id(), encode(report));
-                if (revision != null) {
-                    var proposed = report.recommendedActions().getFirst();
-                    recovery.recordProposal(run.id(), Action.valueOf(proposed.actionType().name()), revision,
-                            proposed.reason());
-                }
             }
         });
-    }
-
-    private Long approvedRevision(Run run, Report report) {
-        if (report.disposition() != Report.Disposition.RECOVERY_PROPOSED) {
-            return null;
-        }
-        var checks = new HashMap<String, Captured>();
-        db.query("""
-                SELECT id,source,excerpt::text FROM evidence_items
-                WHERE investigation_id=? ORDER BY captured_at
-                """, row -> {
-            checks.put(row.getString(2), captured(row.getObject(1, UUID.class), row.getString(3)));
-        }, run.id());
-        var proposal = report.recommendedActions().getFirst();
-        return RecoveryPolicy.evaluate(checks)
-                .filter(decision -> decision.action() == proposal.actionType()
-                        && proposal.evidenceIds().containsAll(decision.evidence()))
-                .map(RecoveryPolicy.Decision::revision).orElse(null);
     }
 
     private String encode(Object value) {

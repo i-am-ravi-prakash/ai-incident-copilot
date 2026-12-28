@@ -2,102 +2,71 @@ package com.ravi.incidentcopilot.ops;
 
 import static io.modelcontextprotocol.spec.McpSchema.*;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ravi.incidentcopilot.contracts.InvestigationTool;
+import com.ravi.incidentcopilot.contracts.ServiceRegistry;
 import io.modelcontextprotocol.server.McpServerFeatures.SyncPromptSpecification;
 import io.modelcontextprotocol.server.McpServerFeatures.SyncResourceSpecification;
 import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.actuate.health.Health;
-import org.springframework.boot.actuate.health.HealthIndicator;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.web.client.RestClient;
 
 @Configuration(proxyBeanMethods = false)
 class OpsTools {
-    private final RestClient telemetry;
+    private final ServiceRegistry registry;
+    private final SourceReader source;
+    private final LogReader logs;
+    private final ObjectMapper json;
 
-    OpsTools(@Value("${SIMULATOR_URL:http://127.0.0.1:8082}") String simulator,
-             @Value("${SIMULATOR_TELEMETRY_TOKEN}") String token) {
-        if (token.length() < 32) {
-            throw new IllegalArgumentException("Configure a simulator telemetry token of at least 32 characters");
-        }
-        var factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(Duration.ofSeconds(2));
-        factory.setReadTimeout(Duration.ofSeconds(4));
-        telemetry = RestClient.builder().requestFactory(factory).baseUrl(simulator)
-                .defaultHeader("Authorization", "Bearer " + token).build();
-    }
-
-    @Bean
-    HealthIndicator simulatorHealth() {
-        return () -> {
-            try {
-                var status = telemetry.get().uri("/actuator/health").retrieve().body(JsonNode.class);
-                return status != null && "UP".equals(status.path("status").asText()) ? Health.up().build()
-                        : Health.down().build();
-            } catch (RuntimeException unavailable) {
-                return Health.down().build();
-            }
-        };
+    OpsTools(ServiceRegistry registry, SourceReader source, LogReader logs, ObjectMapper json) {
+        this.registry=registry;
+        this.source=source;
+        this.logs=logs;
+        this.json=json;
     }
 
     @Bean
     List<SyncToolSpecification> operationalTools() {
-        return List.of(tool("ops_search_logs", "logs", 100), tool("ops_get_consumer_lag", "lag", 20),
-                tool("ops_get_database_metrics", "database", 20), tool("ops_get_downstream_metrics", "downstream", 20),
-                tool("ops_get_recent_deployments", "deployments", 20),
-                tool("ops_get_dead_letter_records", "dead-letters", 20));
+        return java.util.Arrays.stream(InvestigationTool.values()).map(this::tool).toList();
     }
 
-    private SyncToolSpecification tool(String name, String kind, int max) {
-        var properties = Map.<String, Object>of(
-                "service", Map.of("type", "string", "enum", List.of("payment-service")),
-                "environment", Map.of("type", "string", "enum", List.of("local")),
-                "from", Map.of("type", "string", "format", "date-time"),
-                "to", Map.of("type", "string", "format", "date-time"),
-                "limit", Map.of("type", "integer", "minimum", 1, "maximum", max));
-        var required = List.of("service", "environment", "from", "to", "limit");
-        var schema = new JsonSchema("object", properties, required, false, null, null);
-        return SyncToolSpecification.builder().tool(Tool.builder().name(name)
-                        .description("Read bounded local payment telemetry: " + kind).inputSchema(schema).build())
-                .callHandler((exchange, request) -> invoke(kind, request.arguments(), max)).build();
+    private SyncToolSpecification tool(InvestigationTool tool) {
+        var fields=tool.fields();
+        var required=new java.util.ArrayList<>(List.of("service","environment","from","to","revision","repository","root","logs","deployed"));
+        for (String key:required) fields.put(key,Map.of("type",key.equals("deployed")?"boolean":"string"));
+        if(tool.required) required.add("query");
+        var schema=new JsonSchema("object",fields,required,false,null,null);
+        return SyncToolSpecification.builder().tool(Tool.builder().name(tool.name())
+                .description(tool.description).inputSchema(schema).build())
+                .callHandler((exchange, request) -> invoke(tool,request.arguments())).build();
     }
 
-    private CallToolResult invoke(String kind, Map<String, Object> args, int max) {
-        if (args == null || args.size() != 5 || !"payment-service".equals(args.get("service"))
-                || !"local".equals(args.get("environment"))) {
+    private CallToolResult invoke(InvestigationTool tool, Map<String,Object> args) {
+        try {
+            var target=registry.require((String)args.get("service"),(String)args.get("environment"));
+            var input=new java.util.HashMap<>(args);
+            Map<String,Object> mapping=json.convertValue(target,new com.fasterxml.jackson.core.type.TypeReference<>() {});
+            for(var entry:mapping.entrySet())
+                if(!entry.getValue().equals(input.remove(entry.getKey()))) return error("SCOPE_CHANGED");
+            Instant from=Instant.parse((String)input.remove("from"));
+            Instant to=Instant.parse((String)input.remove("to"));
+            if(!from.isBefore(to)||from.plusSeconds(86400).isBefore(to)) return error("INVALID_WINDOW");
+            tool.validate(input);
+            String query=(String)input.getOrDefault("query","");
+            Object values=tool==InvestigationTool.ops_search_logs ? logs.read(target,from,to,query)
+                    : source.read(target,tool.name(),query,(int)input.getOrDefault("line",1));
+            var result=json.writeValueAsString(Map.of("scope",target,"from",from,"to",to,
+                    "origin",target.logs().equals("fixture")?"REPLAY_EVIDENCE":"PROVIDER","values",values));
+            if(result.length()>10000) return error("RESULT_TOO_LARGE");
+            return new CallToolResult(List.of(new TextContent(result)),false);
+        } catch (IllegalArgumentException | NullPointerException | ClassCastException invalid) {
             return error("INVALID_SCOPE_OR_ARGUMENTS");
-        }
-        Instant from;
-        Instant to;
-        int limit;
-        try {
-            from = Instant.parse((String) args.get("from"));
-            to = Instant.parse((String) args.get("to"));
-            limit = Integer.parseInt(args.get("limit").toString());
-            if (!from.isBefore(to) || from.plusSeconds(86400).isBefore(to) || limit < 1 || limit > max) {
-                return error("INVALID_TELEMETRY_WINDOW");
-            }
-        } catch (RuntimeException invalid) {
-            return error("INVALID_ARGUMENTS");
-        }
-        try {
-            JsonNode result = telemetry.get().uri(uri -> uri.path("/internal/v1/telemetry/{kind}")
-                    .queryParam("service", "payment-service").queryParam("environment", "local")
-                    .queryParam("from", from).queryParam("to", to).queryParam("limit", limit).build(kind))
-                    .retrieve().body(JsonNode.class);
-            if (result == null || result.toString().length() > 12000) {
-                return error("TELEMETRY_RESULT_UNAVAILABLE");
-            }
-            return new CallToolResult(List.of(new TextContent(result.toString())), false);
-        } catch (RuntimeException unavailable) {
-            return error("TELEMETRY_UNAVAILABLE");
+        } catch (Exception unavailable) {
+            if(unavailable instanceof InterruptedException) Thread.currentThread().interrupt();
+            return error("SOURCE_UNAVAILABLE");
         }
     }
 
@@ -107,21 +76,19 @@ class OpsTools {
 
     @Bean
     List<SyncResourceSpecification> operationalResources() {
-        return List.of(resource("topology", "The payment-workers-v1 consumer processes payments.requested.v1; "
-                        + "payment and control PostgreSQL pools are independent."),
-                resource("config-reference", "Payment pool capacity is two. The gateway deadline is 200 ms. "
-                        + "Configuration changes carry a monotonically increasing revision."));
+        return List.of(resource("topology","Read-only service registry. Scope and revision are fixed by intake."),
+            resource("config-reference","Use the registered service and environment within a 24-hour window."));
     }
 
     private static SyncResourceSpecification resource(String name, String text) {
-        String uri = "service://payment-service/" + name;
+        String uri = "service://registry/" + name;
         return new SyncResourceSpecification(Resource.builder().name(name).uri(uri).mimeType("text/plain").build(),
                 (exchange, request) -> new ReadResourceResult(List.of(new TextResourceContents(uri, "text/plain", text))));
     }
 
     @Bean
     List<SyncPromptSpecification> operationalPrompts() {
-        var prompt = new Prompt("investigate-payment-incident", "Investigate using read-only evidence",
+        var prompt = new Prompt("investigate-incident", "Investigate using read-only evidence",
                 List.of(new PromptArgument("summary", "Incident summary", true),
                         new PromptArgument("from", "Window start in UTC", true),
                         new PromptArgument("to", "Window end in UTC", true)));
@@ -135,8 +102,8 @@ class OpsTools {
                 throw new IllegalArgumentException("Invalid incident prompt arguments");
             }
             var message = new PromptMessage(Role.USER,
-                    new TextContent("Check the payment service between " + from + " and " + to + ". Incident: " + text));
-            return new GetPromptResult("Read-only payment investigation", List.of(message));
+                    new TextContent("Check the affected service between " + from + " and " + to + ". Incident: " + text));
+            return new GetPromptResult("Read-only service investigation", List.of(message));
         }));
     }
 }

@@ -5,7 +5,6 @@ services:
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?run scripts/setup.sh}
       COPILOT_DB_PASSWORD: ${COPILOT_DB_PASSWORD:?run scripts/setup.sh}
-      SIMULATOR_DB_PASSWORD: ${SIMULATOR_DB_PASSWORD:?run scripts/setup.sh}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -51,29 +50,6 @@ services:
       timeout: 4s
       retries: 30
 
-  payment-simulator:
-    build:
-      context: .
-      dockerfile: infra/local/Dockerfile
-      args:
-        MODULE: payment-simulator
-    environment:
-      BIND_ADDRESS: 0.0.0.0
-      PORT: 8082
-      SIMULATOR_DB_USER: ${SIMULATOR_DB_USER:-simulator}
-      SIMULATOR_DB_PASSWORD: ${SIMULATOR_DB_PASSWORD:?run scripts/setup.sh}
-      SIMULATOR_TELEMETRY_TOKEN: ${SIMULATOR_TELEMETRY_TOKEN:-}
-      SIMULATOR_EXECUTOR_TOKEN: ${SIMULATOR_EXECUTOR_TOKEN:-}
-      SIMULATOR_CONTROL_TOKEN: ${SIMULATOR_CONTROL_TOKEN:-}
-      SIMULATOR_DB_URL: jdbc:postgresql://postgres:5432/simulator
-      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-    depends_on:
-      postgres:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    ports:
-      - "127.0.0.1:${SIMULATOR_PORT:-8082}:8082"
   ops-mcp-server:
     build:
       context: .
@@ -84,10 +60,13 @@ services:
       BIND_ADDRESS: 0.0.0.0
       PORT: 8081
       OPS_MCP_TOKEN: ${OPS_MCP_TOKEN:-}
-      SIMULATOR_TELEMETRY_TOKEN: ${SIMULATOR_TELEMETRY_TOKEN:-}
-      SIMULATOR_URL: http://payment-simulator:8082
-    depends_on:
-      - payment-simulator
+      SERVICE_REGISTRY: ${SERVICE_REGISTRY:-}
+      COPILOT_GITHUB_TOKEN: ${COPILOT_GITHUB_TOKEN:-}
+      DD_URL: ${DD_URL:-https://api.datadoghq.com}
+      DD_API_KEY: ${DD_API_KEY:-}
+      DD_APP_KEY: ${DD_APP_KEY:-}
+      LOKI_URL: ${LOKI_URL:-}
+      LOKI_TOKEN: ${LOKI_TOKEN:-}
     ports:
       - "127.0.0.1:${OPS_PORT:-8081}:8081"
   incident-copilot-app:
@@ -103,8 +82,8 @@ services:
       COPILOT_DB_PASSWORD: ${COPILOT_DB_PASSWORD:?run scripts/setup.sh}
       COPILOT_DB_SCHEMA: ${COPILOT_DB_SCHEMA:-copilot_demo}
       OPS_MCP_TOKEN: ${OPS_MCP_TOKEN:-}
-      SIMULATOR_EXECUTOR_TOKEN: ${SIMULATOR_EXECUTOR_TOKEN:-}
-      SIMULATOR_CONTROL_TOKEN: ${SIMULATOR_CONTROL_TOKEN:-}
+      SERVICE_REGISTRY: ${SERVICE_REGISTRY:-}
+      WEBHOOK_TOKEN: ${WEBHOOK_TOKEN:-}
       API_VIEWER_TOKEN: ${API_VIEWER_TOKEN:-}
       API_OPERATOR_TOKEN: ${API_OPERATOR_TOKEN:-}
       UI_VIEWER_PASSWORD: ${UI_VIEWER_PASSWORD:-}
@@ -122,7 +101,6 @@ services:
       COPILOT_DB_URL: jdbc:postgresql://postgres:5432/copilot
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       OPS_MCP_URL: http://ops-mcp-server:8081
-      SIMULATOR_URL: http://payment-simulator:8082
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:

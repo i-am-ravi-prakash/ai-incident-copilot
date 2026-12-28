@@ -1,0 +1,30 @@
+{
+  "id": "incident-19",
+  "version": "services-v2",
+  "question": "Carrier latency spike",
+  "service": "notifications",
+  "environment": "staging",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "TimeoutException at Sms.run(Sms.java:26)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Sms.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Sms.java",
+        "lines": [
+          "26 deliver(600);"
+        ]
+      }
+    }
+  }
+}

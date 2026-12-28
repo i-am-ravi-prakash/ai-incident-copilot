@@ -2,7 +2,7 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" th:href="@{/console.css}"><title>Replay evaluations</title></head>
 <body><main>
-    <a th:href="@{/ui/incidents}">Payment incidents</a>
+    <a th:href="@{/ui/incidents}">Service incidents</a>
     <h1>Replay evaluations</h1>
     <p th:if="${runs.isEmpty()}">No replay runs recorded.</p>
     <details th:each="run : ${runs}">

@@ -1,0 +1,30 @@
+{
+  "id": "incident-06",
+  "version": "services-v2",
+  "question": "Currency selection for a new region",
+  "service": "catalog",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "NullPointerException at Region.run(Region.java:13)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Region.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Region.java",
+        "lines": [
+          "13 country.currency();"
+        ]
+      }
+    }
+  }
+}

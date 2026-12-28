@@ -1,0 +1,4 @@
+[
+  {"service":"catalog","environment":"local","logs":"fixture","repository":"examples/catalog","root":"src","revision":"fixture-catalog","deployed":false},
+  {"service":"notifications","environment":"staging","logs":"fixture","repository":"examples/notifications","root":"src","revision":"fixture-notifications","deployed":false}
+]

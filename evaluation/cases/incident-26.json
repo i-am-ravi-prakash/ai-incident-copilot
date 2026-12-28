@@ -1,0 +1,30 @@
+{
+  "id": "incident-26",
+  "version": "services-v2",
+  "question": "Mismatched class after a rename during currency selection for a new region",
+  "service": "catalog",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "NullPointerException at Region.run(Region.java:33)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Legacy.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Legacy.java",
+        "lines": [
+          "33 country.currency();"
+        ]
+      }
+    }
+  }
+}

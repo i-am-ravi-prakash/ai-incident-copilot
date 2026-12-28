@@ -19,6 +19,7 @@ jobs:
       - run: ./scripts/dev-up.sh --mode demo
       - run: python3 scripts/seed-knowledge.py
       - run: ./scripts/smoke.sh --mode demo
-      - run: ./scripts/evaluate.sh --mode demo --max-cases 5
+      - run: python3 scripts/check-console.py
+      - run: ./scripts/evaluate.sh --mode demo --max-cases 40
       - if: always()
         run: ./scripts/dev-down.sh

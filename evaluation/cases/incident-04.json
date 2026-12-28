@@ -1,0 +1,30 @@
+{
+  "id": "incident-04",
+  "version": "services-v2",
+  "question": "SKU resolution returns an empty row",
+  "service": "catalog",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "NullPointerException at Sku.run(Sku.java:11)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Sku.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Sku.java",
+        "lines": [
+          "11 row.sku();"
+        ]
+      }
+    }
+  }
+}

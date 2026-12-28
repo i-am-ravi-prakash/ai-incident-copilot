@@ -1,0 +1,30 @@
+{
+  "id": "incident-08",
+  "version": "services-v2",
+  "question": "Category breadcrumb lacks parent",
+  "service": "catalog",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "NullPointerException at Category.run(Category.java:15)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Category.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Category.java",
+        "lines": [
+          "15 parent.label();"
+        ]
+      }
+    }
+  }
+}

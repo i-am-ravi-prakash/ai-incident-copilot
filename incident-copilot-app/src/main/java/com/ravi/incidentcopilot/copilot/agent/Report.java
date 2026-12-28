@@ -7,13 +7,12 @@ import java.util.UUID;
 public record Report(int schemaVersion, String summary, List<Observation> observations, List<Hypothesis> hypotheses,
                      List<UUID> knowledgeReferences, List<Action> recommendedActions, List<String> unknowns,
                      Disposition disposition) {
-    public enum Disposition { ANALYSIS_COMPLETE, RECOVERY_PROPOSED, INSUFFICIENT_EVIDENCE }
+    public enum Disposition { ANALYSIS_COMPLETE, INSUFFICIENT_EVIDENCE }
     public enum Support { SUPPORTED, WEAK, CONTRADICTED }
-    public enum Recovery { RESTORE_DB_POOL, RESTORE_GATEWAY }
     public record Observation(String text, List<UUID> evidenceIds) {}
     public record Hypothesis(String label, Support supportLevel, List<UUID> supportingEvidenceIds,
                              List<UUID> contradictingEvidenceIds, List<String> missingEvidence) {}
-    public record Action(Recovery actionType, String targetService, String reason, List<UUID> evidenceIds) {}
+    public record Action(String reason, List<UUID> evidenceIds) {}
 
     void validate(Map<UUID, String> sources) {
         require(schemaVersion == 1 && disposition != null && text(summary));
@@ -32,32 +31,21 @@ public record Report(int schemaVersion, String summary, List<Observation> observ
         }
         require(references(knowledgeReferences, sources, false)
                 && knowledgeReferences.stream().allMatch(id -> "search_knowledge".equals(sources.get(id))));
-        require((disposition == Disposition.RECOVERY_PROPOSED) == !recommendedActions.isEmpty());
+        require(disposition == Disposition.ANALYSIS_COMPLETE || (recommendedActions.isEmpty() && !unknowns.isEmpty()));
         require(disposition == Disposition.INSUFFICIENT_EVIDENCE || !observations.isEmpty());
         for (var action : recommendedActions) {
-            require(action.actionType() != null && "payment-service".equals(action.targetService())
-                    && text(action.reason()) && references(action.evidenceIds(), sources, true)
-                    && action.evidenceIds().stream().anyMatch(id -> "ops_search_logs".equals(sources.get(id)))
-                    && action.evidenceIds().stream().anyMatch(id -> "ops_get_recent_deployments".equals(sources.get(id)))
-                    && action.evidenceIds().stream().anyMatch(id -> switch (action.actionType()) {
-                        case RESTORE_DB_POOL -> "ops_get_database_metrics".equals(sources.get(id));
-                        case RESTORE_GATEWAY -> "ops_get_downstream_metrics".equals(sources.get(id));
-                    }));
+            require(text(action.reason()) && references(action.evidenceIds(), sources, true));
         }
     }
 
     void validateEvidence(Map<UUID, String> sources, Map<UUID, com.fasterxml.jackson.databind.JsonNode> data) {
         validate(sources);
-        for (var action : recommendedActions) {
-            var checks = new java.util.HashMap<String, Captured>();
-            for (var id : action.evidenceIds()) {
-                String source = sources.get(id);
-                if (source.startsWith("ops_")) {
-                    require(data.get(id) != null && checks.put(source, new Captured(id, data.get(id))) == null);
-                }
-            }
-            require(RecoveryPolicy.evaluate(checks).filter(d -> d.action() == action.actionType()).isPresent());
+        if (disposition == Disposition.ANALYSIS_COMPLETE) {
+            require(observations.stream().flatMap(o -> o.evidenceIds().stream())
+                .anyMatch(id -> "ops_search_logs".equals(sources.get(id)) && data.get(id)!=null
+                    && data.get(id).path("values").isArray() && !data.get(id).path("values").isEmpty()));
         }
+        for (var id : knowledgeReferences) require(data.get(id)!=null && !data.get(id).isEmpty());
     }
 
     private static boolean strings(List<String> values, int max) {
@@ -84,7 +72,7 @@ public record Report(int schemaVersion, String summary, List<Observation> observ
     }
 
     static Report insufficient(String reason) {
-        return new Report(1, "The collected evidence does not establish a supported recovery.", List.of(), List.of(),
+        return new Report(1, "The collected evidence does not establish a supported diagnosis.", List.of(), List.of(),
                 List.of(), List.of(), List.of(reason), Disposition.INSUFFICIENT_EVIDENCE);
     }
 }

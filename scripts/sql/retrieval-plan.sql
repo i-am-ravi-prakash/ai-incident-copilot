@@ -4,7 +4,7 @@ CREATE TEMP TABLE retrieval_experiment AS
 SELECT c.id,c.embedding
 FROM copilot_demo.document_chunks c JOIN copilot_demo.knowledge_documents d ON d.published_version=c.version_id
 JOIN copilot_demo.embedding_collections e ON e.id=d.collection_id AND e.mode='demo'
-WHERE d.service='payment-service' AND d.environment='local';
+WHERE d.service='catalog' AND d.environment='local';
 ANALYZE retrieval_experiment;
 SELECT count(*) AS active_chunks FROM retrieval_experiment;
 SELECT embedding::text AS query_vector FROM retrieval_experiment ORDER BY id LIMIT 1 \gset

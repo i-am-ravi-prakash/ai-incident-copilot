@@ -1,0 +1,17 @@
+{
+  "id": "incident-21",
+  "version": "services-v2",
+  "question": "Trace points to a missing class during missing item after deletion",
+  "service": "catalog",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "NullPointerException at Catalog.run(Catalog.java:28)"
+        }
+      ]
+    }
+  }
+}

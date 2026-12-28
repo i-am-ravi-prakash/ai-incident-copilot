@@ -19,8 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"spring.ai.mcp.client.enabled=false",
-                "OPS_MCP_TOKEN=local-test-token-aaaaaaaaaaaaaaaaaaaa",
-                "SIMULATOR_TELEMETRY_TOKEN=local-test-token-bbbbbbbbbbbbbbbbbbbb"})
+                "OPS_MCP_TOKEN=local-test-token-aaaaaaaaaaaaaaaaaaaa"})
 @Import(McpTransportTest.ProbeConfiguration.class)
 class McpTransportTest {
     @LocalServerPort
@@ -54,17 +53,26 @@ class McpTransportTest {
             assertThat(negotiated.protocolVersion()).isNotBlank();
             assertThat(negotiated.serverInfo().name()).isEqualTo("incident-operations");
             assertThat(client.listTools().tools()).anyMatch(tool -> tool.name().equals("transport_probe"))
-                    .anyMatch(tool -> tool.name().equals("ops_get_consumer_lag"));
+                    .anyMatch(tool -> tool.name().equals("code_read"));
             assertThat(client.listResources().resources()).hasSize(2);
             var topology = client.listResources().resources().stream()
                     .filter(resource -> resource.name().equals("topology")).findFirst().orElseThrow();
-            assertThat(client.readResource(topology).contents().toString()).contains("payment-workers-v1");
+            assertThat(client.readResource(topology).contents().toString()).contains("Read-only service registry");
             var prompt = client.getPrompt(new io.modelcontextprotocol.spec.McpSchema.GetPromptRequest(
-                    "investigate-payment-incident", Map.of("summary", "Slow payments",
+                    "investigate-incident", Map.of("summary", "Slow requests",
                     "from", "2026-11-25T10:00:00Z", "to", "2026-11-25T10:10:00Z")));
-            assertThat(prompt.messages().toString()).contains("Slow payments");
+            assertThat(prompt.messages().toString()).contains("Slow requests");
             var denied = client.callTool(new CallToolRequest("ops_search_logs", Map.of("service", "other")));
             assertThat(denied.isError()).isTrue();
+            var scope=new java.util.HashMap<String,Object>(Map.of("service","catalog","environment","local",
+                    "repository","examples/catalog","revision","fixture-catalog","logs","fixture","root","src",
+                    "deployed",false,"from","2026-01-01T00:00:00Z","to","2026-01-01T00:01:00Z"));
+            assertThat(client.callTool(new CallToolRequest("ops_search_logs",scope)).content().toString())
+                    .contains("NullPointerException","REPLAY_EVIDENCE");
+            scope.put("query","src/Catalog.java");
+            assertThat(client.callTool(new CallToolRequest("code_read",scope)).content().toString()).contains("item.name");
+            scope.put("revision","wrong");
+            assertThat(client.callTool(new CallToolRequest("code_read",scope)).isError()).isTrue();
             var response = client.callTool(new CallToolRequest("transport_probe", Map.of("value", "loopback-21")));
             assertThat(response.isError()).isFalse();
             assertThat(response.content().toString()).contains("probe:loopback-21");

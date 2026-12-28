@@ -1,18 +1,17 @@
-# Incident processing under failure
+# System design and interview guide
 
-A single investigation crosses Kafka, PostgreSQL, MCP and the simulator. Each boundary has a different retry strategy. See the [service diagram](ARCHITECTURE.md) and [recovery lifecycle](WORKFLOW_AND_RECOVERY.md).
+## What happens if an alert arrives twice?
 
-| Failure window | How the system handles it |
-| --- | --- |
-| Intake commits before Kafka acknowledgement | Redelivery encounters the stored deduplication identity. |
-| Outbox publication succeeds before the database marks it published | The relay may publish again. Downstream consumers must tolerate duplicates. |
-| A worker pauses beyond its lease | Another worker can reclaim the run. The original worker must still own a valid lease and fence to finish. |
-| A model request is interrupted | A subsequent attempt can reuse stored evidence, but inference may repeat and incur additional cost. |
-| Execution succeeds before an HTTP response is lost | The worker reconciles with the simulator using the same operation UUID. |
-| A change is accepted while payments remain unhealthy | Fresh measurements determine whether to resolve or escalate. |
+The source and event ID identify the occurrence. The intake transaction stores the incident and its queued investigation together. Matching retries return existing IDs. A different payload under the same key conflicts. A broker delivery or a model call can repeat after a crash. Consumers should deduplicate lifecycle events.
 
-## Scaling questions
+## How does a stack trace become evidence?
 
-For a larger workload, first measure Kafka lag, queue age, lease expirations, PostgreSQL lock waits and model latency separately. Adding consumers can drain the intake queue while increasing the investigation backlog. Test a burst of duplicate alerts and a burst of distinct incidents independently.
+A service and environment resolve to a configured target. A worker reads logs within the incident window. For an unambiguous Java frame it searches for the filename, reads the surrounding lines at the configured SHA and records excerpts. A matching filename alone cannot establish causality. Duplicate filenames, generated code and a mismatch with the deployed revision weaken the hypothesis.
 
-Before adding workers, bound concurrent inference by provider capacity and reserve capacity for recovery verification. Benchmark exact retrieval against an approximate index on the same labeled queries. Record recall and latency together. These are proposed experiments. The local demo establishes no throughput target.
+## Why use MCP and RAG together?
+
+MCP exposes a bounded interface to operational evidence. Retrieval supplies reviewed background knowledge. A runbook can explain a symptom without proving it occurred. The report links claims to evidence IDs so an engineer can check them. The application controls authorization, tool arguments, budgets and persistence. The live model chooses investigative steps and interprets results.
+
+## What limits throughput?
+
+A slow provider can occupy a worker and exhaust the deadline. Leases permit recovery and fence obsolete writers. Monitor queue age, provider errors and tool latency before adding workers. Model concurrency, GitHub quotas, large repository trees and database vector scans can limit scaling. A larger deployment would need admission controls per provider and tenant-specific access policies.

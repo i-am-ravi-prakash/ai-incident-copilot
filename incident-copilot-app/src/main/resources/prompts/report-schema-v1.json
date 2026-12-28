@@ -104,15 +104,6 @@
       "items": {
         "type": "object",
         "properties": {
-          "actionType": {
-            "enum": [
-              "RESTORE_DB_POOL",
-              "RESTORE_GATEWAY"
-            ]
-          },
-          "targetService": {
-            "const": "payment-service"
-          },
           "reason": {
             "type": "string",
             "minLength": 1,
@@ -128,8 +119,6 @@
           }
         },
         "required": [
-          "actionType",
-          "targetService",
           "reason",
           "evidenceIds"
         ],
@@ -149,7 +138,6 @@
     "disposition": {
       "enum": [
         "ANALYSIS_COMPLETE",
-        "RECOVERY_PROPOSED",
         "INSUFFICIENT_EVIDENCE"
       ]
     }

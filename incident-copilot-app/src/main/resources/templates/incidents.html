@@ -1,28 +1,20 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="utf-8"><link rel="stylesheet" th:href="@{/console.css}"><meta name="viewport" content="width=device-width"><title>Payment incidents</title></head>
+<head><meta charset="utf-8"><link rel="stylesheet" th:href="@{/console.css}"><meta name="viewport" content="width=device-width"><title>Service incidents</title></head>
 <body>
 <main>
     <p class="mode" th:if="${mode == 'demo'}">Demo mode · scripted investigation and deterministic embeddings</p>
-    <h1>Payment incidents</h1>
+    <h1>Service incidents</h1>
+    <p>Read-only investigation · No automated changes. Fixture services use replay evidence.</p>
     <nav aria-label="Workspace"><a th:href="@{/ui/knowledge}">Knowledge</a> · <a th:href="@{/ui/evaluations}">Replay evaluations</a> · <a th:href="@{/ui/observability}">Observability</a></nav>
     <form method="post" th:action="@{/ui/incidents}" th:if="${operator}">
         <input type="hidden" name="key" th:value="${formKey}">
+        <label>Service / environment <select name="scope" required>
+            <option th:each="target : ${targets}" th:value="${target.key()}" th:text="${target.key() + ' · ' + target.logs()}"></option>
+        </select></label>
         <label>Investigation question <input name="question" required maxlength="500"></label>
         <button>Queue investigation</button>
     </form>
-    <details th:if="${operator and mode == 'demo'}">
-        <summary>Simulator scenarios</summary>
-        <form method="post" th:action="@{/ui/demo/scenario}">
-            <label>Scenario <select name="name">
-                <option value="healthy">Healthy</option>
-                <option value="db-pool">Connection pool exhaustion</option>
-                <option value="downstream-timeout">Gateway timeout</option>
-                <option value="poison-message">Invalid event</option>
-            </select></label>
-            <button>Set scenario</button>
-        </form>
-    </details>
     <form method="get" th:action="@{/ui/incidents}">
         <label>Severity <select name="severity">
             <option value="">All severities</option>
@@ -40,7 +32,7 @@
     <ul>
         <li th:each="incident : ${incidents}">
             <a th:href="@{/ui/incidents/{id}(id=${incident.id})}" th:text="${incident.summary}"></a>
-            <span th:text="${incident.severity + ' · ' + incident.state}"></span>
+            <span th:text="${incident.service + ' / ' + incident.environment + ' · ' + incident.severity + ' · ' + incident.state}"></span>
         </li>
     </ul>
 </main>

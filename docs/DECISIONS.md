@@ -1,8 +1,7 @@
-# Decisions
+# Design decisions
 
-- **Boot 3.5 and Spring AI 1.1.** The documented compatible version pair supports Java 21 and the verified SDK transport. See [Technology stack](TECH_STACK.md).
-- **Explicit JDBC for claims and retrieval.** PostgreSQL exposes locking and vector/text statements directly. The SQL is visible and tested through the same queries used by the applications.
-- **Stable operation identities.** The simulator converges on stored desired state. Network failures can be reconciled without issuing a new operation identity.
-- **Read-only MCP.** Discovery and evidence use MCP. Synchronous recovery uses the simulator's narrow executor-only HTTP endpoint.
-- **Small-corpus exact search.** Exact vector search makes retrieval easier to inspect. An approximate-index comparison remains future verification work.
-- **Separate score annotations.** The model sees evidence and question only. Disposition/action matching and human claim review serve different evaluation purposes.
+- Use a shared service registry with an immutable incident snapshot. Explicit revision selection works without deployment integrations. Operators must update the mapping at release time.
+- Keep provider credentials in the MCP service. Use narrow read tools instead of giving the model a shell or a general HTTP client.
+- Store reviewed knowledge and vectors with version metadata in PostgreSQL. Filter by service and environment before ranking. This trades cross-service recall for predictable scope.
+- End with recommendations for an engineer. No application-specific recovery policy is safe across arbitrary services.
+- Preserve applied Flyway migrations and historical data. V8 handles upgrades. Archived examples are excluded from current seeds and replay.

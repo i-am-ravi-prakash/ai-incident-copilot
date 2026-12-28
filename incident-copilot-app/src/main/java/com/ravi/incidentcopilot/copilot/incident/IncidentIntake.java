@@ -1,8 +1,10 @@
 package com.ravi.incidentcopilot.copilot.incident;
 
+import com.ravi.incidentcopilot.contracts.Redact;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ravi.incidentcopilot.copilot.agent.AgentModels;
+import com.ravi.incidentcopilot.contracts.ServiceRegistry;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -28,8 +30,10 @@ public class IncidentIntake {
     private final ObjectMapper json;
 
     private final AgentModels models;
+    private final ServiceRegistry registry;
 
-    IncidentIntake(JdbcTemplate db, ObjectMapper json, AgentModels models) {
+    IncidentIntake(JdbcTemplate db, ObjectMapper json, AgentModels models, ServiceRegistry registry) {
+        this.registry = registry;
         this.db = db;
         this.json = json;
         this.models = models;
@@ -37,8 +41,8 @@ public class IncidentIntake {
 
     public record Request(
             @NotNull UUID sourceEventId,
-            @NotNull @Pattern(regexp = "payment-service") String service,
-            @NotNull @Pattern(regexp = "local") String environment,
+            @NotNull @Pattern(regexp = ServiceRegistry.NAME) String service,
+            @NotNull @Pattern(regexp = ServiceRegistry.NAME) String environment,
             @NotNull @Pattern(regexp = "LOW|MEDIUM|HIGH|CRITICAL") String severity,
             @NotBlank @Size(max = 500) String summary,
             @NotBlank @Size(max = 2000) String question,
@@ -99,7 +103,7 @@ public class IncidentIntake {
         } catch (IllegalArgumentException invalid) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid model configuration");
         }
-        var exists = db.queryForObject("SELECT EXISTS (SELECT 1 FROM incidents WHERE id=?)", Boolean.class, incident);
+        var exists = db.queryForObject("SELECT EXISTS (SELECT 1 FROM incidents WHERE id=? AND mapping IS NOT NULL)", Boolean.class, incident);
         if (!Boolean.TRUE.equals(exists)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Incident not found");
         }
@@ -117,8 +121,8 @@ public class IncidentIntake {
         db.update("""
                 INSERT INTO investigations (id,incident_id,initial_run,state,model_config_id,execution_mode,
                     prompt_version,followup_question)
-                VALUES (?, ?, false, 'QUEUED', ?, ?, 'investigator-v1', ?)
-                """, run, incident, config, models.mode(), request.question());
+                VALUES (?, ?, false, 'QUEUED', ?, ?, 'investigator-v2', ?)
+                """, run, incident, config, models.mode(), Redact.text(request.question()));
         queuedEvent(incident, run);
         return new Accepted(incident, run);
     }
@@ -126,11 +130,11 @@ public class IncidentIntake {
     @Transactional
     public Accepted alert(Request request, String source, Instant occurredAt, String envelopeHash) {
         validateWindow(request);
-        int added = db.update("INSERT INTO inbox_events (event_id, payload_hash) VALUES (?, ?) ON CONFLICT DO NOTHING",
-                request.sourceEventId(), envelopeHash);
+        int added = db.update("INSERT INTO inbox_events (source,event_id, payload_hash) VALUES (?,?,?) ON CONFLICT DO NOTHING",
+                source, request.sourceEventId(), envelopeHash);
         if (added == 0) {
             requireMatch(envelopeHash, db.queryForObject(
-                    "SELECT payload_hash FROM inbox_events WHERE event_id = ?", String.class, request.sourceEventId()));
+                    "SELECT payload_hash FROM inbox_events WHERE source=? AND event_id = ?", String.class, source, request.sourceEventId()));
         }
         return persist(request, source, occurredAt, envelopeHash, UUID.randomUUID());
     }
@@ -138,10 +142,10 @@ public class IncidentIntake {
     private Accepted persist(Request r, String source, Instant occurredAt, String hash, UUID id) {
         int added = db.update("""
                 INSERT INTO incidents (id,source,source_event_id,service,environment,severity,summary,question,
-                window_start,window_end,occurred_at,payload_hash) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                window_start,window_end,occurred_at,payload_hash,mapping) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,CAST(? AS jsonb))
                 ON CONFLICT (source, source_event_id) DO NOTHING
-                """, id, source, r.sourceEventId(), r.service(), r.environment(), r.severity(), r.summary(), r.question(),
-                Timestamp.from(r.windowStart()), Timestamp.from(r.windowEnd()), Timestamp.from(occurredAt), hash);
+                """, id, source, r.sourceEventId(), r.service(), r.environment(), r.severity(), Redact.text(r.summary()), Redact.text(r.question()),
+                Timestamp.from(r.windowStart()), Timestamp.from(r.windowEnd()), Timestamp.from(occurredAt), hash, encode(registry.require(r.service(),r.environment())));
         if (added == 0) {
             var previous = db.queryForMap("SELECT id, payload_hash FROM incidents WHERE source = ? AND source_event_id = ?",
                     source, r.sourceEventId());
@@ -151,7 +155,7 @@ public class IncidentIntake {
         UUID run = UUID.randomUUID();
         db.update("""
                 INSERT INTO investigations (id,incident_id,state,model_config_id,execution_mode,prompt_version)
-                VALUES (?,?,'QUEUED',?,?,'investigator-v1')
+                VALUES (?,?,'QUEUED',?,?,'investigator-v2')
                 """, run, id, models.requireAllowed(r.modelConfigId()), models.mode());
         queuedEvent(id, run);
         return new Accepted(id, run);
@@ -185,7 +189,7 @@ public class IncidentIntake {
 
     public Map<String, Object> detail(UUID id) {
         var rows = db.queryForList("""
-                SELECT id, source, service, environment, severity, summary, question, window_start, window_end, created_at
+                SELECT id,mapping::text AS mapping, source, service, environment, severity, summary, question, window_start, window_end, created_at
                 FROM incidents WHERE id = ?
                 """, id);
         if (rows.isEmpty()) {
@@ -194,11 +198,8 @@ public class IncidentIntake {
         var incident = rows.getFirst();
         incident.put("investigations", db.queryForList("""
                 SELECT i.id, i.state, i.model_config_id, i.execution_mode, i.created_at, i.updated_at,
-                       p.id AS proposal_id, p.version AS proposal_version,
-                       p.action_type, p.expected_revision, p.reason AS proposal_reason,
-                       r.body::text AS report_body, a.expires_at AS approval_expiry
-                FROM investigations i LEFT JOIN action_proposals p ON p.investigation_id=i.id
-                LEFT JOIN approvals a ON a.proposal_id=p.id
+                       r.body::text AS report_body
+                FROM investigations i
                 LEFT JOIN reports r ON r.investigation_id=i.id AND r.version=1
                 WHERE i.incident_id = ? ORDER BY i.created_at DESC
                 """, id));
@@ -211,7 +212,12 @@ public class IncidentIntake {
         return new Accepted(incident, run);
     }
 
-    static void validateWindow(Request request) {
+    private void validateWindow(Request request) {
+        try {
+            registry.require(request.service(), request.environment());
+        } catch (IllegalArgumentException invalid) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown service scope");
+        }
         Duration duration = Duration.between(request.windowStart(), request.windowEnd());
         if (duration.isZero() || duration.isNegative() || duration.compareTo(Duration.ofHours(24)) > 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Incident window must be within 24 hours");

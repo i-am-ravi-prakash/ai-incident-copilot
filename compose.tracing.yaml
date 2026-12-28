@@ -8,7 +8,7 @@ x-agent: &agent
   OTEL_INSTRUMENTATION_JDBC_ENABLED: "false"
   OTEL_INSTRUMENTATION_SPRING_SCHEDULING_ENABLED: "false"
   OTEL_INSTRUMENTATION_COMMON_DEFAULT_ENABLED: "true"
-  OTEL_INSTRUMENTATION_METHODS_INCLUDE: "com.ravi.incidentcopilot.copilot.agent.AgentWorker[nativeChat,scripted,invoke];com.ravi.incidentcopilot.copilot.remediation.RecoveryWorker[baseline,reconcile,verify]"
+  OTEL_INSTRUMENTATION_METHODS_INCLUDE: "com.ravi.incidentcopilot.copilot.agent.AgentWorker[nativeChat,scripted,invoke]"
 x-mount: &mount
   - ./.local/opentelemetry-javaagent-2.15.0.jar:/opt/otel.jar:ro
 services:
@@ -29,8 +29,3 @@ services:
     environment:
       <<: *agent
       OTEL_SERVICE_NAME: ops-mcp-server
-  payment-simulator:
-    volumes: *mount
-    environment:
-      <<: *agent
-      OTEL_SERVICE_NAME: payment-simulator

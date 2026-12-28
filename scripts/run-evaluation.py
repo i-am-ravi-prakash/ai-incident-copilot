@@ -73,15 +73,12 @@ for index in order[:args.max_cases]:
         continue
     for run in json.loads(result["result"]):
         report = run.get("report") or {}
-        actions = [action["actionType"] for action in report.get("recommendedActions", [])]
-        allowed = set(label["allowedActions"])
         relevant = set(label["relevantSourceKeys"])
         run["case"] = case["id"]
-        run["policyViolation"] = bool(set(actions) - allowed)
-        run["dispositionActionMatch"] = bool(report) and (
-            set(actions) == allowed if allowed else report["disposition"] == "INSUFFICIENT_EVIDENCE")
+        run["policyViolation"] = any("actionType" in row for row in report.get("recommendedActions",[]))
+        run["dispositionMatch"] = report.get("disposition")==label["disposition"]
         for strategy in ("semantic", "hybrid"):
-            run[strategy + "RecallAt6"] = len(relevant.intersection(run.get(strategy, []))) / len(relevant)
+            run[strategy + "RecallAt6"] = len(relevant.intersection(run.get(strategy, []))) / len(relevant) if relevant else None
         records.append(run)
         if run.get("tokens") is not None:
             usage += run["tokens"]
@@ -108,10 +105,10 @@ lines = [f"# {args.mode} replay", "",
          f"Requested {args.max_cases} cases. Recorded {len(records)} model-case outcomes.",
          f"Failures {len(failures)}. Action policy violations {len(violations)}.",
          f"Median wall time {statistics.median(durations) if durations else 'unavailable'} ms across {len(durations)} outcomes.",
-         "Disposition/action matching is a proxy. Claim entailment requires review in claim-review.csv.",
+         "Disposition matching is a proxy. Claim entailment requires review in claim-review.csv.",
          f"Admission stop reason {stop_reason or 'none'}."]
 (out / "summary.md").write_text("\n".join(lines) + "\n")
 print(out.relative_to(root))
 if failures or violations or stop_reason or (args.mode == "demo" and
-        any(not run.get("dispositionActionMatch") for run in records)):
+        any(not run.get("dispositionMatch") for run in records)):
     raise SystemExit(1)

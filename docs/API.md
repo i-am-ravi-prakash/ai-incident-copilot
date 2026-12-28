@@ -1,34 +1,44 @@
-# Local API
+# Connect alerts, logs and a repository
 
-The browser console is at `/ui/incidents`. For `/api/v1`, send a bearer token from `API_VIEWER_TOKEN` or `API_OPERATOR_TOKEN`. A browser session cookie does not authorize API calls. GET routes permit both roles. Mutating routes require an operator, while knowledge search permits both roles.
+Set **SERVICE_REGISTRY** in the private root `.env` as one single-quoted JSON array. This replaces [the built-in example registry](../incident-contracts/src/main/resources/services.json). Each service/environment pair is unique. Substitute a real repository, source directory and full lowercase commit SHA.
 
-| Route | Semantics |
-| --- | --- |
-| GET /api/v1/status | Mode, model configurations and whether live calls are configured |
-| GET /api/v1/incidents?page=0&size=20 | Incident page in reverse creation order |
-| POST /api/v1/incidents | Queue one initial investigation |
-| GET /api/v1/incidents/{id} | Incident, investigations and proposals |
-| GET /api/v1/investigations/{id} | Run state, counters and proposal identity |
-| GET /api/v1/investigations/{id}/steps | Ordered investigation steps |
-| GET /api/v1/investigations/{id}/evidence | Captured evidence IDs, values and hashes |
-| GET /api/v1/investigations/{id}/report | Immutable typed report |
-| POST /api/v1/investigations/{id}/cancel | Cancel before recovery starts |
-| POST /api/v1/knowledge/ingestions | Queue approved plain text for ingestion |
-| GET /api/v1/knowledge/ingestions/{id} | Inspect job status |
-| POST /api/v1/knowledge/search | Send a query and optional semanticOnly flag |
-| GET /api/v1/knowledge/documents/{id}/versions/{version} | Resolve immutable source |
-| POST /api/v1/actions/{id}/approve | Bind approval to version and reason |
-| POST /api/v1/actions/{id}/reject | Record rejection with a reason |
-| POST /api/v1/actions/{id}/execute | Queue the stored proposal version |
-| GET /api/v1/actions/{id} | Inspect proposal, approval and execution |
-| GET /api/v1/action-executions/{id} | Inspect remote result and verification |
-| POST /api/v1/evaluations | Submit scoped replay and named model configurations |
-| GET /api/v1/evaluations/{id} | Poll replay result |
+```dotenv
+SERVICE_REGISTRY='[{"service":"search","environment":"production","logs":"loki","repository":"example/search","root":"src","revision":"0123456789abcdef0123456789abcdef01234567","deployed":false}]'
+LOKI_URL=https://logs.example.org
+```
 
-Pass `Idempotency-Key` for incident creation and approval, rejection or execution. The same actor, operation and key can retry the same request. Reusing it with a changed request conflicts. Incident create requires a UUID source event, payment-service/local scope, severity, summary, question and UTC window. `scripts/check-local.py` constructs a current example. Approve and reject accept `{"version":1,"reason":"Reviewed observed evidence"}`. Execute accepts `{"version":1}`.
+- Use an empty root to allow supported source files throughout the repository. Use a subdirectory to restrict visibility in a monorepo. Set `deployed` to true only after matching the commit to the deployment. An alert cannot override this mapping. There is no automatic release discovery.
+- For GitHub.com, configure `COPILOT_GITHUB_TOKEN` with read-only contents access for selected private repositories. Public reads can use anonymous access with lower limits.
+- For Loki, configure the server base URL and optional `LOKI_TOKEN`. Streams must carry exact `service` and `environment` labels. For Datadog, use `logs:"datadog"`, configure `DD_URL` for your site, `DD_API_KEY` and a logs-read `DD_APP_KEY`. Records must include the service and matching env tag.
+- Restart both services after changes. Never include credentials in the registry. Provider hosts come exclusively from administrator settings. The built-in demo and seed commands require example scopes.
+- Use `./scripts/dev-up.sh --mode live --provider ollama` with the configured embedding model and digest, or use demo mode to test transport with scripted checks. For a custom registry submit your own alert and knowledge. Local demo scripts assume the bundled services.
 
-An accepted asynchronous call returns 202 and a Location header. Missing credentials return 401, denied roles 403, missing resources 404 and state/idempotency conflicts 409. API failures use Problem Details and a correlation ID where available.
+## Authenticated HTTP ingestion
 
-`GET /api/v1/openapi` returns the generated OpenAPI document. `POST /api/v1/incidents/{id}/investigations` accepts a follow-up question and optional model configuration and requires an idempotency key. `POST /api/v1/demo/scenarios` selects an allowlisted simulator scenario in demo mode.
+Use JSON with a dedicated `Authorization: Bearer <WEBHOOK_TOKEN>` header. The operator API token is also accepted. A hook token cannot browse investigations. The default bind is loopback. Use authenticated TLS ingress if a hosted provider needs to reach the endpoint. Never publish the development server directly.
 
-Incident list filters accept optional `severity` and latest investigation `state`. Knowledge ingestion requires an `Idempotency-Key`. The bundled seeder polls all jobs to completion and reuses the content checksum.
+For `POST /api/v1/hooks/generic` and `POST /api/v1/hooks/datadog`, configure a custom payload with a stable alert ID, event time (ISO UTC or Unix seconds/milliseconds), service, environment, severity and title. For Datadog, map the alert fields and tags into this shape. The adapter does not assume a default Datadog notification template.
+
+```json
+{"id":"search-301","service":"search","environment":"production","severity":"P1","timestamp":"2026-12-28T12:00:00Z","title":"Search error rate increased"}
+```
+
+For `POST /api/v1/hooks/grafana`, configure the contact point with service and environment labels. Each firing alert becomes one incident. Resolved entries are skipped. A fingerprint plus start time identifies the occurrence within a scope.
+
+```json
+{"alerts":[{"status":"firing","fingerprint":"abc","startsAt":"2026-12-28T12:00:00Z","labels":{"service":"search","environment":"production","severity":"critical","alertname":"Search failures"},"annotations":{"summary":"Search endpoint is returning HTTP 500"}}]}
+```
+
+Webhooks use a 15-minute lookback ending at the alert timestamp. Batches are atomic, up to 50 alerts and 64 KiB. Responses are HTTP 202 arrays of incidentId and investigationId. Repeat identical inputs reuse the IDs. Conflicting content returns 409. Invalid scopes return 400.
+
+## Operator API
+
+Use the separate API_OPERATOR_TOKEN and a unique Idempotency-Key header for manual creation, follow-ups and knowledge ingestion. With the default example registry, post this body to `/api/v1/incidents` (choose a fresh UUID and time window for new incidents).
+
+```json
+{"sourceEventId":"67c7a557-a71d-4733-a42f-230faff35d22","service":"catalog","environment":"local","severity":"HIGH","summary":"Catalog error","question":"Which source line and evidence support the failure?","windowStart":"2026-12-28T11:45:00Z","windowEnd":"2026-12-28T12:00:00Z"}
+```
+
+Viewers can use API_VIEWER_TOKEN for GET requests. Inspect `/api/v1/status`, `/api/v1/incidents`, `/api/v1/investigations/{id}`, and the latter's `/steps`, `/evidence` and `/report` endpoints. The authenticated OpenAPI document is available at `/api/v1/openapi`. Check [retrieval](RAG.md) for ingestion and search.
+
+Kafka clients publish an AlertRaised v1 JSON envelope to `ops.alerts.v1` with eventId (UUID), source, occurredAt, correlationId, schemaVersion (1), eventType and payload (service, environment, severity, summary, windowStart, windowEnd). Invalid records go to `ops.alerts.dlt.v1` with sanitized metadata. Only trusted producers should have broker access.

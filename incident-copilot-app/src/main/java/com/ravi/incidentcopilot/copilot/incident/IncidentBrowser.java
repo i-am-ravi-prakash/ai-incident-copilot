@@ -2,7 +2,7 @@ package com.ravi.incidentcopilot.copilot.incident;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ravi.incidentcopilot.copilot.agent.AgentModels;
-import com.ravi.incidentcopilot.copilot.remediation.RecoveryService;
+import com.ravi.incidentcopilot.contracts.ServiceRegistry;
 import java.security.Principal;
 import java.util.UUID;
 import java.time.Instant;
@@ -18,25 +18,26 @@ import org.springframework.web.bind.annotation.PathVariable;
 class IncidentBrowser {
     private final IncidentIntake intake;
 
-    private final RecoveryService recovery;
+    private final ServiceRegistry registry;
     private final JdbcTemplate db;
     private final ObjectMapper json;
     private final AgentModels models;
-    private final DemoControl demo;
 
-    IncidentBrowser(IncidentIntake intake, RecoveryService recovery, JdbcTemplate db, ObjectMapper json,
-                    AgentModels models, DemoControl demo) {
+
+    IncidentBrowser(IncidentIntake intake, ServiceRegistry registry, JdbcTemplate db, ObjectMapper json,
+                    AgentModels models) {
         this.intake = intake;
-        this.recovery = recovery;
+        this.registry = registry;
         this.db = db;
         this.json = json;
         this.models = models;
-        this.demo = demo;
+
     }
 
     @GetMapping({"/", "/ui/incidents"})
     String list(Model model, jakarta.servlet.http.HttpServletRequest request,
                 @RequestParam(defaultValue = "") String severity, @RequestParam(defaultValue = "") String state) {
+        model.addAttribute("targets",registry.all());
         model.addAttribute("incidents", intake.list(0, 50, severity.isBlank() ? null : severity, state.isBlank() ? null : state));
         model.addAttribute("severity", severity);
         model.addAttribute("selectedState", state);
@@ -86,6 +87,7 @@ class IncidentBrowser {
             if (run.get("report_body") instanceof String body) {
                 run.put("report", json.readValue(body, java.util.Map.class));
             }
+            run.put("steps",db.queryForList("SELECT name,status,duration_ms FROM investigation_steps WHERE investigation_id=? ORDER BY sequence",run.get("id")));
             run.put("evidence", db.queryForList("""
                     SELECT id,source,captured_at,excerpt::text FROM evidence_items
                     WHERE investigation_id=? ORDER BY captured_at LIMIT 20
@@ -97,14 +99,8 @@ class IncidentBrowser {
         return "incident";
     }
 
-    @PostMapping("/ui/demo/scenario")
-    String scenario(@RequestParam String name) {
-        demo.set(new DemoControl.Scenario(name));
-        return "redirect:/ui/incidents";
-    }
-
     @PostMapping("/ui/incidents")
-    String create(@RequestParam UUID key, @RequestParam String question, Principal principal) {
+    String create(@RequestParam UUID key, @RequestParam String scope, @RequestParam String question, Principal principal) {
         if (question.isBlank() || question.length() > 500) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.BAD_REQUEST, "Invalid question");
@@ -116,33 +112,11 @@ class IncidentBrowser {
                 """, principal.getName(), key.toString());
         Instant end = times.isEmpty() ? Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS)
                 : ((java.sql.Timestamp) times.getFirst().get("window_end")).toInstant();
-        var request = new IncidentIntake.Request(key, "payment-service", "local", "HIGH",
+        var target=registry.all().stream().filter(v->v.key().equals(scope)).findFirst().orElseThrow(
+                ()->new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST));
+        var request = new IncidentIntake.Request(key, target.service(), target.environment(), "HIGH",
                 question, question, end.minusSeconds(300), end, null, "manual");
         return "redirect:/ui/incidents/" + intake.manual(request, principal.getName(), key.toString()).incidentId();
     }
 
-    @PostMapping("/ui/incidents/{incident}/actions/{proposal}/{command}")
-    String action(@PathVariable UUID incident, @PathVariable UUID proposal, @PathVariable String command,
-                  @RequestParam int version, @RequestParam(defaultValue = "Reviewed in local console") String reason,
-                  Principal principal) {
-        var proposed = recovery.detail(proposal);
-        boolean belongs = Boolean.TRUE.equals(db.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM investigations WHERE id=? AND incident_id=?)",
-                Boolean.class, proposed.get("investigation_id"), incident));
-        if (!belongs || reason.isBlank() || reason.length() > 500) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.BAD_REQUEST, "Invalid proposal or reason");
-        }
-        String key = proposal + "-" + version;
-        switch (command) {
-            case "approve" -> recovery.decide(proposal, new RecoveryService.Decision(version, reason),
-                    principal.getName(), key, true);
-            case "reject" -> recovery.decide(proposal, new RecoveryService.Decision(version, reason),
-                    principal.getName(), key, false);
-            case "execute" -> recovery.queue(proposal, new RecoveryService.Execute(version), principal.getName(), key);
-            default -> throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.NOT_FOUND);
-        }
-        return "redirect:/ui/incidents/" + incident;
-    }
 }

@@ -37,7 +37,7 @@ with session.open(dashboard, timeout=15) as response:
         raise SystemExit("Missing recorded operations on dashboard")
 print("Viewer dashboard rendered with operational steps")
 jaeger = "http://127.0.0.1:" + setting("JAEGER_PORT", "16686")
-expected = {"incident-copilot-app", "ops-mcp-server", "payment-simulator"}
+expected = {"incident-copilot-app", "ops-mcp-server"}
 for attempt in range(12):
     with urlopen(jaeger + "/api/traces?service=incident-copilot-app&lookback=5m&limit=100", timeout=10) as r:
         for trace in json.load(r)["data"] or []:
@@ -46,4 +46,4 @@ for attempt in range(12):
                 print("Cross-service trace", jaeger + "/trace/" + trace["traceID"])
                 raise SystemExit(0)
     time.sleep(2)
-raise SystemExit("No recent trace spanning all three services")
+raise SystemExit("No recent trace spanning both services")

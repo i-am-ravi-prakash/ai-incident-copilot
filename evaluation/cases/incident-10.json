@@ -1,0 +1,30 @@
+{
+  "id": "incident-10",
+  "version": "services-v2",
+  "question": "Cold cache after redeploy",
+  "service": "catalog",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "NullPointerException at Cache.run(Cache.java:17)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Cache.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Cache.java",
+        "lines": [
+          "17 cached.value();"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "id": "incident-29",
+  "version": "services-v2",
+  "question": "Redacted exception class during index refresh skips the first result",
+  "service": "catalog",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "[redacted] at Index.run(Index.java:36)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Index.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Index.java",
+        "lines": [
+          "36 source.read();"
+        ]
+      }
+    }
+  }
+}

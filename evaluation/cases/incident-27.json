@@ -1,0 +1,26 @@
+{
+  "id": "incident-27",
+  "version": "services-v2",
+  "question": "Missing logs after rotation during search result has no attributes",
+  "service": "catalog",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": []
+    },
+    "code_search": {
+      "values": [
+        "src/Search.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Search.java",
+        "lines": [
+          "34 record.attributes();"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "id": "incident-20",
+  "version": "services-v2",
+  "question": "Consumer did not acknowledge",
+  "service": "notifications",
+  "environment": "staging",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "TimeoutException at Inbox.run(Inbox.java:27)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Inbox.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Inbox.java",
+        "lines": [
+          "27 await(100);"
+        ]
+      }
+    }
+  }
+}

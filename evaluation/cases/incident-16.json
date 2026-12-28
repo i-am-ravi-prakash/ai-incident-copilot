@@ -1,0 +1,30 @@
+{
+  "id": "incident-16",
+  "version": "services-v2",
+  "question": "Device push service delay",
+  "service": "notifications",
+  "environment": "staging",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "TimeoutException at Push.run(Push.java:23)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Push.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Push.java",
+        "lines": [
+          "23 push(400);"
+        ]
+      }
+    }
+  }
+}

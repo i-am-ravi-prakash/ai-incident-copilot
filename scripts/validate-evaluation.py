@@ -13,7 +13,7 @@ for key, case in cases.items():
     assert case["id"] == key == labels[key]["id"]
     assert set(case) == {"id", "version", "question", "service", "environment", "evidenceOrigin", "telemetry"}
     assert case["evidenceOrigin"] == "REPLAY_EVIDENCE"
-    assert case["service"] == "payment-service" and case["environment"] == "local"
-    assert all(name.startswith("ops_") for name in case["telemetry"])
-    assert set(labels[key]["allowedActions"]) <= {"RESTORE_DB_POOL", "RESTORE_GATEWAY"}
+    assert (case["service"],case["environment"]) in {("catalog","local"),("notifications","staging")}
+    assert set(case["telemetry"]) <= {"ops_search_logs","code_search","code_read","code_changes"}
+    assert labels[key]["disposition"] in {"ANALYSIS_COMPLETE","INSUFFICIENT_EVIDENCE"}
 print(f"Validated {len(cases)} distinct replay cases and {len(labels)} separate labels")

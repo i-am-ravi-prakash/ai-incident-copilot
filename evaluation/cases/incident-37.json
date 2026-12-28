@@ -1,0 +1,26 @@
+{
+  "id": "incident-37",
+  "version": "services-v2",
+  "question": "Missing logs after rotation during batch completion deadline exceeded",
+  "service": "notifications",
+  "environment": "staging",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": []
+    },
+    "code_search": {
+      "values": [
+        "src/Batch.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Batch.java",
+        "lines": [
+          "44 flush(500);"
+        ]
+      }
+    }
+  }
+}

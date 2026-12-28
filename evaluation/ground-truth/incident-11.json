@@ -1,0 +1,7 @@
+{
+  "id": "incident-11",
+  "disposition": "ANALYSIS_COMPLETE",
+  "relevantSourceKeys": [
+    "deadline"
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "id": "incident-01",
+  "version": "services-v2",
+  "question": "Missing item after deletion",
+  "service": "catalog",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "NullPointerException at Catalog.run(Catalog.java:8)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Catalog.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Catalog.java",
+        "lines": [
+          "8 item.name();"
+        ]
+      }
+    }
+  }
+}

@@ -8,6 +8,8 @@ import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTranspor
 import io.modelcontextprotocol.spec.McpSchema.CallToolRequest;
 import io.modelcontextprotocol.spec.McpSchema.TextContent;
 import java.io.IOException;
+import com.ravi.incidentcopilot.contracts.InvestigationTool;
+import com.ravi.incidentcopilot.contracts.ServiceRegistry.Target;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -20,13 +22,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class AgentTools {
     static final String KNOWLEDGE = "search_knowledge";
-    static final Map<String, String> OPERATIONS = Map.of(
-            "ops_search_logs", "logs",
-            "ops_get_consumer_lag", "lag",
-            "ops_get_database_metrics", "database",
-            "ops_get_downstream_metrics", "downstream",
-            "ops_get_recent_deployments", "deployments",
-            "ops_get_dead_letter_records", "dead-letters");
+    static final Map<String, InvestigationTool> OPERATIONS = java.util.Arrays.stream(InvestigationTool.values())
+            .collect(java.util.stream.Collectors.toUnmodifiableMap(Enum::name, java.util.function.Function.identity()));
     private final KnowledgeStore knowledge;
     private final ObjectMapper json;
     private final String mcpUrl;
@@ -46,11 +43,11 @@ public class AgentTools {
 
     static List<ToolCallback> definitions() {
         var tools = new java.util.ArrayList<ToolCallback>();
-        OPERATIONS.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(operation ->
-                tools.add(definition(operation.getKey(), "Read payment telemetry for " + operation.getValue(),
-                        """
-                        {"type":"object","properties":{},"additionalProperties":false}
-                        """)));
+        for (var tool : InvestigationTool.values()) {
+            String schema = new ObjectMapper().valueToTree(Map.of("type","object","properties",tool.fields(),
+                    "required",tool.required ? List.of("query") : List.of(),"additionalProperties",false)).toString();
+            tools.add(definition(tool.name(),tool.description,schema));
+        }
         tools.add(definition(KNOWLEDGE, "Retrieve reviewed knowledge relevant to a concise query",
                 """
                 {"type":"object","properties":{"query":{"type":"string","minLength":1,"maxLength":500}},
@@ -71,7 +68,7 @@ public class AgentTools {
         };
     }
 
-    public JsonNode invoke(String name, JsonNode args, Instant from, Instant to) throws IOException {
+    public JsonNode invoke(String name, JsonNode args, Instant from, Instant to, Target target) throws IOException {
         if (!args.isObject()) {
             throw new IllegalArgumentException("Arguments must be an object");
         }
@@ -80,12 +77,18 @@ public class AgentTools {
             if (args.size() != 1 || !query.isTextual() || query.asText().isBlank() || query.asText().length() > 500) {
                 throw new IllegalArgumentException("Invalid query");
             }
-            return json.valueToTree(knowledge.search(query.asText(), false));
+            return json.valueToTree(knowledge.search(query.asText(), KnowledgeStore.Strategy.HYBRID,target.service(),target.environment()));
         }
-        String kind = OPERATIONS.get(name);
-        if (kind == null || !args.isEmpty()) {
+        var kind = OPERATIONS.get(name);
+        if (kind == null) {
             throw new IllegalArgumentException("Invalid tool or arguments");
         }
+        Map<String,Object> input=json.convertValue(args,new com.fasterxml.jackson.core.type.TypeReference<>() {});
+        kind.validate(input);
+        Map<String,Object> mapping=json.convertValue(target,new com.fasterxml.jackson.core.type.TypeReference<>() {});
+        input.putAll(mapping);
+        input.put("from",from.toString());
+        input.put("to",to.toString());
         String correlationId = org.slf4j.MDC.get("traceId");
         var transport = HttpClientStreamableHttpTransport.builder(mcpUrl).endpoint("/mcp")
                 .connectTimeout(Duration.ofSeconds(2))
@@ -101,13 +104,15 @@ public class AgentTools {
             if (!discovered) {
                 throw new IllegalStateException("Required MCP tool is unavailable");
             }
-            var result = client.callTool(new CallToolRequest(name, Map.of("service", "payment-service",
-                    "environment", "local", "from", from.toString(), "to", to.toString(), "limit", 12)));
+            var result = client.callTool(new CallToolRequest(name, input));
             if (Boolean.TRUE.equals(result.isError()) || result.content().size() != 1
                     || !(result.content().getFirst() instanceof TextContent text)) {
                 throw new IllegalStateException("MCP source unavailable");
             }
-            return json.readTree(text.text());
+            var data=json.readTree(text.text());
+            if(!data.path("scope").equals(json.valueToTree(target)) || !data.has("values"))
+                throw new IllegalStateException("Scope mismatch");
+            return data;
         }
     }
 }

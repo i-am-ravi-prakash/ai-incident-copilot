@@ -1,0 +1,30 @@
+{
+  "id": "incident-12",
+  "version": "services-v2",
+  "question": "Retry budget expired during dispatch",
+  "service": "notifications",
+  "environment": "staging",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "TimeoutException at Retry.run(Retry.java:19)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Retry.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Retry.java",
+        "lines": [
+          "19 submit(50);"
+        ]
+      }
+    }
+  }
+}

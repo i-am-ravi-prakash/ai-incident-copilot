@@ -27,7 +27,6 @@ class InvestigationEndpoints {
         var rows = db.queryForList("""
                 SELECT id,incident_id,state,model_config_id,execution_mode,provider,chat_model,prompt_version,
                 prompt_hash,model_turns,tool_calls,error_code,created_at,updated_at
-                ,(SELECT p.id FROM action_proposals p WHERE p.investigation_id=investigations.id) AS proposal_id
                 FROM investigations WHERE id=?
                 """, id);
         if (rows.isEmpty()) {

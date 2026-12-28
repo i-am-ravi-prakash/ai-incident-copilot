@@ -23,7 +23,7 @@ for model in (embed, chat):
     if model not in models:
         sys.exit("Missing Ollama model " + model)
     print(model, models[model], file=sys.stderr)
-body = json.dumps({"model": embed, "input": "search_query: payment timeouts"}).encode()
+body = json.dumps({"model": embed, "input": "search_query: request timeouts"}).encode()
 with urlopen(base + "embed", body, timeout=120) as r:
     vector = json.load(r)["embeddings"][0]
 if len(vector) != 768 or not all(map(math.isfinite, vector)) or not any(vector):
@@ -33,5 +33,9 @@ PY
 )
 export EMBEDDING_MODEL_DIGEST
 ./scripts/dev-up.sh --mode live --provider ollama
+if [[ -n "${SERVICE_REGISTRY:-}" ]] || grep -qE "^SERVICE_REGISTRY=.+" .env; then
+    echo "Custom registry configured. Submit an incident for a registered service."
+    exit 0
+fi
 python3 scripts/seed-knowledge.py
 ./scripts/smoke.sh --mode live

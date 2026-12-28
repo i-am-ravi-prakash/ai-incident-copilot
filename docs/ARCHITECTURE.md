@@ -1,24 +1,11 @@
 # Architecture
 
-```mermaid
-flowchart LR
-    Browser --> Copilot
-    API --> Copilot
-    Copilot --> CopilotDB[(Copilot PostgreSQL and pgvector)]
-    Copilot --> Models[Configured chat and embedding provider]
-    Copilot -->|Read-only MCP| Operations
-    Operations -->|Telemetry credential| Simulator
-    Copilot -->|Approved predefined operation| Simulator
-    Simulator --> SimulatorDB[(Simulator PostgreSQL)]
-    Simulator <--> Kafka
-    Kafka -->|Alerts| Copilot
-    Copilot -->|Lifecycle outbox| Kafka
-```
+Two Java processes share small contracts. The Copilot owns incident state, reports, retrieval, authentication, and model calls. The operations MCP server owns read-only log and source adapters. Each loads the same service registry. Neither connects to a monitored service's database.
 
-`incident-contracts` holds transport DTOs and the operation hash. The simulator owns payment results, telemetry, settings and the remote operation ledger. The copilot owns incidents, evidence, documents, approvals, executions and evaluation runs. Both use separate database roles and Flyway locations.
+1. Manual intake, authenticated webhooks, or Kafka supply service, environment and a bounded window. The registry selects repository, root, revision and provider. PostgreSQL stores a snapshot with the incident.
+2. Intake commits an incident, queued run, deduplication key and lifecycle event atomically. The broker can redeliver. A conflicting event with the same identity is rejected. Outbox publication is at least once.
+3. AgentWorker claims work with SKIP LOCKED, refreshes a fenced lease and reserves the model/tool budget before each operation. External I/O happens outside the claim transaction.
+4. The model can select tools. The server fixes their scope and rejects arbitrary hosts, commands and unregistered targets. A changed registry snapshot escalates the run.
+5. A validated JSON report links to immutable captured evidence. Engineers decide whether to act independently. There is no write tool or recovery worker.
 
-The API uses bearer credentials and stateless authorization. Browser forms use session authentication and CSRF. The operations server exchanges only read-only data. The recovery worker receives an executor token that the model and MCP server never receive. The packaged application images exclude the evaluation dataset and labels. The local evaluation runner submits one visible replay bundle per job and reads annotations after the response.
-
-A short intake transaction writes the deduplication record, incident, initial run and lifecycle outbox event. PostgreSQL fencing protects worker writes after a lease expires. Kafka acknowledges the consumer record after the listener's database transaction. The relay acknowledges Kafka publication before setting the outbox publication time. A process failure across a broker/database boundary can redeliver data.
-
-The copilot stores successful operator audit entries via JPA within its recovery transaction. JDBC keeps the row claims, ranked retrieval and guarded transitions explicit. Actuator liveness is separate from the overall health indicator, which checks the database and local operations dependency. The operations service checks simulator health, and the simulator checks its PostgreSQL and Kafka dependencies.
+See [workflow](WORKFLOW_AND_RECOVERY.md), [design trade-offs](SYSTEM_DESIGN.md) and [configuration](API.md).

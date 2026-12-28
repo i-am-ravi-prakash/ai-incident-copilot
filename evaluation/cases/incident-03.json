@@ -1,0 +1,30 @@
+{
+  "id": "incident-03",
+  "version": "services-v2",
+  "question": "Sort fails for an incomplete item",
+  "service": "catalog",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "NullPointerException at Sorting.run(Sorting.java:10)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Sorting.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Sorting.java",
+        "lines": [
+          "10 entry.key();"
+        ]
+      }
+    }
+  }
+}

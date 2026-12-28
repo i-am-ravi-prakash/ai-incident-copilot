@@ -1,0 +1,30 @@
+{
+  "id": "incident-17",
+  "version": "services-v2",
+  "question": "Batch completion deadline exceeded",
+  "service": "notifications",
+  "environment": "staging",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "TimeoutException at Batch.run(Batch.java:24)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Batch.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Batch.java",
+        "lines": [
+          "24 flush(500);"
+        ]
+      }
+    }
+  }
+}

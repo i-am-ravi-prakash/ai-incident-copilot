@@ -1,0 +1,30 @@
+{
+  "id": "incident-25",
+  "version": "services-v2",
+  "question": "No exception on failing request during thumbnail missing for a variant",
+  "service": "catalog",
+  "environment": "local",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "INFO Image started"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Image.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Image.java",
+        "lines": [
+          "32 photo.href();"
+        ]
+      }
+    }
+  }
+}

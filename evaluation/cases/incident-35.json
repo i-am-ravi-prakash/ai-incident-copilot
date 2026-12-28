@@ -1,0 +1,30 @@
+{
+  "id": "incident-35",
+  "version": "services-v2",
+  "question": "No exception on failing request during slow webhook response",
+  "service": "notifications",
+  "environment": "staging",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "INFO Webhook started"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Webhook.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Webhook.java",
+        "lines": [
+          "42 post(300);"
+        ]
+      }
+    }
+  }
+}

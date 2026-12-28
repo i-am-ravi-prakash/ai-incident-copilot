@@ -33,7 +33,9 @@ class IntakeSecurity {
     @Bean
     @Order(1)
     SecurityFilterChain api(HttpSecurity http, @Value("${API_VIEWER_TOKEN}") String viewer,
-            @Value("${API_OPERATOR_TOKEN}") String operator) throws Exception {
+            @Value("${API_OPERATOR_TOKEN}") String operator, @Value("${WEBHOOK_TOKEN:}") String hook) throws Exception {
+        if (!hook.isEmpty() && (hook.length()<32 || hook.equals(operator) || hook.equals(viewer)))
+            throw new IllegalArgumentException("Use a dedicated webhook token");
         if (viewer.length() < 32 || operator.length() < 32 || viewer.equals(operator)) {
             throw new IllegalArgumentException("Configure distinct API tokens of at least 32 characters");
         }
@@ -41,11 +43,12 @@ class IntakeSecurity {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
-                .addFilterBefore(new BearerFilter(viewer, operator), AnonymousAuthenticationFilter.class)
+                .addFilterBefore(new BearerFilter(viewer, operator, hook), AnonymousAuthenticationFilter.class)
                 .exceptionHandling(e -> e.authenticationEntryPoint((req, res, failure) ->
                                 problem(res, 401, "AUTHENTICATION_REQUIRED"))
                         .accessDeniedHandler((req, res, failure) -> problem(res, 403, "ACCESS_DENIED")))
                 .authorizeHttpRequests(a -> a.requestMatchers(HttpMethod.GET, "/api/v1/**").hasAnyRole("VIEWER", "OPERATOR")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/hooks/**").hasAnyRole("HOOK","OPERATOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/knowledge/search").hasAnyRole("VIEWER", "OPERATOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/**").hasRole("OPERATOR").anyRequest().denyAll())
                 .build();
@@ -88,7 +91,9 @@ class IntakeSecurity {
         private final byte[] viewer;
         private final byte[] operator;
 
-        BearerFilter(String viewer, String operator) {
+        private final byte[] hook;
+        BearerFilter(String viewer, String operator, String webhook) {
+            this.hook = webhook.isEmpty() ? null : bytes("Bearer " + webhook);
             this.viewer = bytes("Bearer " + viewer);
             this.operator = bytes("Bearer " + operator);
         }
@@ -102,7 +107,9 @@ class IntakeSecurity {
                 var header = request.getHeader("Authorization");
                 if (header != null) {
                     var credential = bytes(header);
-                    if (MessageDigest.isEqual(operator, credential)) {
+                    if (hook != null && MessageDigest.isEqual(hook, credential)) {
+                        authenticate("webhook", "ROLE_HOOK");
+                    } else if (MessageDigest.isEqual(operator, credential)) {
                         authenticate("api-operator", "ROLE_OPERATOR");
                     } else if (MessageDigest.isEqual(viewer, credential)) {
                         authenticate("api-viewer", "ROLE_VIEWER");

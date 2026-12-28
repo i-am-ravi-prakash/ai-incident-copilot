@@ -1,0 +1,7 @@
+{
+  "id": "incident-02",
+  "disposition": "ANALYSIS_COMPLETE",
+  "relevantSourceKeys": [
+    "null-reference"
+  ]
+}

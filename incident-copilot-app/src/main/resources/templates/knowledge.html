@@ -2,10 +2,13 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" th:href="@{/console.css}"><title>Knowledge</title></head>
 <body><main>
-    <a th:href="@{/ui/incidents}">Payment incidents</a>
+    <a th:href="@{/ui/incidents}">Service incidents</a>
     <h1>Knowledge</h1>
     <form method="get" th:action="@{/ui/knowledge}">
-        <label>Search reviewed payment knowledge <input name="query" required maxlength="500" th:value="${query}"></label>
+        <label>Service / environment <select name="scope" required>
+            <option th:each="target : ${targets}" th:value="${target.key()}" th:selected="${target.key() == scope}" th:text="${target.key() + ' · ' + target.logs()}"></option>
+        </select></label>
+        <label>Search reviewed knowledge <input name="query" required maxlength="500" th:value="${query}"></label>
         <button>Search</button>
     </form>
     <p th:if="${hits != null and hits.isEmpty()}">No matching chunks.</p>
@@ -20,6 +23,8 @@
         <summary>Ingest reviewed text</summary>
         <form method="post" th:action="@{/ui/knowledge}">
             <input type="hidden" name="key" th:value="${formKey}">
+            <label>Service <input name="service" required></label>
+            <label>Environment <input name="environment" required></label>
             <label>Source key <input name="sourceKey" required pattern="[a-z0-9-]{1,80}"></label>
             <label>Title <input name="title" required maxlength="160"></label>
             <label>Kind <select name="kind"><option>RUNBOOK</option><option>PAST_INCIDENT</option><option>TOPOLOGY</option></select></label>

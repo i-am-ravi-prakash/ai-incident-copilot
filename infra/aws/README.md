@@ -12,6 +12,6 @@ This is a planning document. The project runs locally.
 | Identity | Local generated credentials | Scoped SSO/OIDC for browser and APIs, a scoped service identity for MCP and execution |
 | Operations | Loopback ports over an approved access channel | TLS, CloudWatch logs, metrics and alarms, restore drills and audited access |
 
-Before rollout, decide environment ownership and budget; verify RDS extensions and model endpoint access; create separate credentials in Secrets Manager; plan schema migration, backup and rollback; and test least privilege and recovery samples in an isolated environment. Provision no public simulator or MCP endpoint. Keep benchmark labels outside deployable images.
+Before rollout, decide environment ownership and budget; verify RDS extensions and model endpoint access; create separate credentials in Secrets Manager; plan schema migration, backup and rollback; and test least privilege and recovery samples in an isolated environment. Keep the MCP endpoint private. Keep benchmark labels outside deployable images.
 
 Cleanup should disable traffic, take or explicitly waive a final backup, stop workloads, then remove compute, database, broker, buckets and secrets according to their retention requirements. Verify remaining snapshots, images and log groups against the account's cost and access policies.

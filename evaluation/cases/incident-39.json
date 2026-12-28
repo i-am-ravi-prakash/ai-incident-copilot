@@ -1,0 +1,30 @@
+{
+  "id": "incident-39",
+  "version": "services-v2",
+  "question": "Redacted exception class during carrier latency spike",
+  "service": "notifications",
+  "environment": "staging",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "[redacted] at Sms.run(Sms.java:46)"
+        }
+      ]
+    },
+    "code_search": {
+      "values": [
+        "src/Sms.java"
+      ]
+    },
+    "code_read": {
+      "values": {
+        "path": "src/Sms.java",
+        "lines": [
+          "46 deliver(600);"
+        ]
+      }
+    }
+  }
+}

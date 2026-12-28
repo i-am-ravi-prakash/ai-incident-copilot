@@ -1,0 +1,17 @@
+{
+  "id": "incident-31",
+  "version": "services-v2",
+  "question": "Trace points to a missing class during notification delayed despite available worker",
+  "service": "notifications",
+  "environment": "staging",
+  "evidenceOrigin": "REPLAY_EVIDENCE",
+  "telemetry": {
+    "ops_search_logs": {
+      "values": [
+        {
+          "message": "TimeoutException at Sender.run(Sender.java:38)"
+        }
+      ]
+    }
+  }
+}

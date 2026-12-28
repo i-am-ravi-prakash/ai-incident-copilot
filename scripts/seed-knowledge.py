@@ -19,19 +19,17 @@ with urlopen(status_request, timeout=10) as response:
     mode = json.load(response)["executionMode"]
 digest = (os.environ.get("EMBEDDING_MODEL_DIGEST") or config.get("EMBEDDING_MODEL_DIGEST", "")) if mode == "live" else ""
 jobs = {}
-for kind, paths in (("RUNBOOK", sorted((seed / "runbooks").glob("*.md"))),
-                    ("PAST_INCIDENT", sorted((seed / "past-incidents").glob("*.md"))),
-                    ("TOPOLOGY", [seed / "topology.md"])):
-    for path in paths:
-        content = path.read_text(encoding="utf-8")
-        source_key = f"{kind.lower().replace('_', '-')}-{path.stem}"
-        body = json.dumps({"sourceKey": source_key, "kind": kind,
-                           "title": content.splitlines()[0].removeprefix("# "), "content": content}).encode()
-        request = Request(f"{base}/api/v1/knowledge/ingestions", data=body,
-                          headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}",
-                                   "Idempotency-Key": f"seed-{mode}-{digest[:12]}-{sha256(body).hexdigest()}"})
-        with urlopen(request, timeout=10) as response:
-            jobs[source_key] = json.load(response)["jobId"]
+for service,environment in [("catalog","local"),("notifications","staging")]:
+    for path in sorted((seed/service).glob("*.md")):
+        content=path.read_text()
+        body=json.dumps({"sourceKey":path.stem,"service":service,"environment":environment,
+                         "kind":"PAST_INCIDENT" if path.stem.startswith("past-") else "RUNBOOK",
+                         "title":content.splitlines()[0][2:],"content":content}).encode()
+        request=Request(f"{base}/api/v1/knowledge/ingestions",data=body,
+                headers={"Content-Type":"application/json","Authorization":f"Bearer {token}",
+                         "Idempotency-Key":f"seed-{mode}-{digest[:12]}-{sha256(body).hexdigest()}"})
+        with urlopen(request,timeout=10) as response:
+            jobs[service+"/"+path.stem]=json.load(response)["jobId"]
 
 deadline = time.monotonic() + (600 if mode == "live" else 180)
 while jobs and time.monotonic() < deadline:

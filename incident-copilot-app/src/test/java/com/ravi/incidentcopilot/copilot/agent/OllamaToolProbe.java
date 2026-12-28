@@ -15,11 +15,11 @@ class OllamaToolProbe {
         var models = new AgentModels("live", AgentModels.OLLAMA, "http://127.0.0.1:" + port,
                 4096, model, "", "");
         var result = AgentModels.call(models.connect(AgentModels.OLLAMA), List.of(new UserMessage(
-                "Call ops_get_database_metrics once with no arguments to inspect the payment database pool.")));
+                "Call ops_search_logs once with no arguments to inspect the incident logs.")));
         var calls = result.getResult().getOutput().getToolCalls();
         assertThat(calls).hasSize(1);
         var call = calls.getFirst();
-        assertThat(call.name()).isEqualTo("ops_get_database_metrics");
+        assertThat(call.name()).isEqualTo("ops_search_logs");
         var arguments = new ObjectMapper().readTree(call.arguments());
         assertThat(arguments.isObject() && arguments.isEmpty()).isTrue();
     }

@@ -5,8 +5,6 @@ services:
   kafka:
     environment:
       KAFKA_HEAP_OPTS: "-Xms128m -Xmx384m"
-  payment-simulator:
-    environment: *java
   ops-mcp-server:
     environment: *java
   incident-copilot-app:

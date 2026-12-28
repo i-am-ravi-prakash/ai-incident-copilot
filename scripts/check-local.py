@@ -14,8 +14,6 @@ parser = argparse.ArgumentParser()
 subcommands = parser.add_subparsers(dest="command", required=True)
 smoke = subcommands.add_parser("smoke")
 smoke.add_argument("--mode", choices=("demo", "live"), required=True)
-demo = subcommands.add_parser("demo")
-demo.add_argument("--scenario", choices=("db-pool", "downstream-timeout", "poison-message"), required=True)
 args = parser.parse_args()
 config = {}
 if Path(".env").exists():
@@ -28,13 +26,10 @@ def setting(name, default=None):
 
 
 copilot = setting("COPILOT_URL", "http://127.0.0.1:" + setting("COPILOT_PORT", "8080"))
-simulator = setting("SIMULATOR_URL", "http://127.0.0.1:" + setting("SIMULATOR_PORT", "8082"))
 mcp = setting("OPS_MCP_URL", "http://127.0.0.1:" + setting("OPS_PORT", "8081"))
 operator = setting("API_OPERATOR_TOKEN")
 viewer = setting("API_VIEWER_TOKEN")
-controller = setting("SIMULATOR_CONTROL_TOKEN")
-telemetry = setting("SIMULATOR_TELEMETRY_TOKEN")
-if not all((operator, viewer, controller, telemetry)):
+if not all((operator,viewer)):
     parser.error("generate .env with scripts/setup.sh before running local checks")
 
 
@@ -64,18 +59,6 @@ def await_result(fetch, condition, description, seconds=90):
 
 
 
-def start_load(count, interval_ms):
-    def submit():
-        try:
-            return call(simulator, "/internal/v1/control/load", controller,
-                        {"count": count, "intervalMs": interval_ms})
-        except HTTPError as error:
-            if error.code == 429:
-                return {}
-            raise
-
-    return await_result(submit, lambda result: "batchId" in result, "a load-generator slot", 60)
-
 def expect_denied(base, path, status, token=None, payload=None):
     try:
         call(base, path, token, payload)
@@ -89,7 +72,7 @@ def expect_denied(base, path, status, token=None, payload=None):
 def create(question, start=None):
     end = datetime.now(timezone.utc)
     key = str(uuid4())
-    request = {"source": "manual", "sourceEventId": key, "service": "payment-service", "environment": "local",
+    request = {"source": "manual", "sourceEventId": key, "service": "catalog", "environment": "local",
                "severity": "HIGH", "summary": question, "question": question,
                "windowStart": (start or end - timedelta(seconds=90)).isoformat(), "windowEnd": end.isoformat()}
     accepted = call(copilot, "/api/v1/incidents", operator, request, key)
@@ -113,6 +96,7 @@ def investigate(question, start=None):
               f"{len(evidence)} evidence items, {current['state']}")
         if current["model_turns"] < 2 or not report["observations"]:
             raise RuntimeError("No evidence-backed live report after native tool use")
+        assert any(row["source"]=="code_read" and "Catalog.java" in row["excerpt"] for row in evidence)
         operational = {item["id"] for item in evidence if item["source"].startswith("ops_")}
         if not any(operational.intersection(obs["evidenceIds"]) for obs in report["observations"]):
             raise RuntimeError("Live observations did not cite operational evidence")
@@ -125,44 +109,48 @@ def investigate(question, start=None):
 
 
 if args.command == "smoke":
-    for endpoint in (copilot, mcp, simulator):
+    for endpoint in (copilot, mcp):
         assert call(endpoint, "/actuator/health")["status"] == "UP"
     expect_denied(copilot, "/api/v1/status", 401)
     expect_denied(copilot, "/api/v1/incidents", 403, viewer, {})
     expect_denied(mcp, "/mcp", 401, payload={})
     status = call(copilot, "/api/v1/status", viewer)
     assert status["executionMode"] == args.mode
-    current, report = investigate("Check current payment processing health and identify any missing data")
+    if args.mode == "demo":
+        token = setting("WEBHOOK_TOKEN") or operator
+        alert = {"id":str(uuid4()),"timestamp":int(time.time()),"title":"Catalog error",
+                 "service":"catalog","environment":"local","severity":"P1"}
+        seen = set()
+        for provider in ("datadog","generic"):
+            endpoint = "/api/v1/hooks/" + provider
+            accepted = call(copilot, endpoint, token, alert)
+            assert accepted == call(copilot, endpoint, token, alert)
+            seen.add(accepted[0]["incidentId"])
+            expect_denied(copilot, endpoint, 409, token, dict(alert, title="Different content"))
+            expect_denied(copilot, endpoint, 400, token, dict(alert, service="unregistered"))
+            path = "/api/v1/investigations/" + accepted[0]["investigationId"]
+            result = await_result(lambda: call(copilot, path, viewer),
+                                  lambda row: row["state"] not in ("QUEUED","RUNNING"), provider)
+            assert result["state"] == "ANALYSIS_COMPLETE"
+        assert len(seen) == 2
+        print("Datadog and generic webhook replay, conflicts and scope checks passed")
+    current, report = investigate("Investigate catalog errors. Call ops_search_logs with no arguments first. Cite the returned evidence UUID.")
     if args.mode == "live":
         assert current["model_turns"] > 0
-    print("Local smoke checks passed.")
-else:
-    scenario = args.scenario
-    call(simulator, "/internal/v1/control/scenarios", controller, {"name": "healthy"})
-    start_load(24, 75)
-    await_result(lambda: call(simulator, "/internal/v1/telemetry/lag", telemetry),
-                 lambda row: len(row["values"]) == 3 and all(item["lag"] == 0 for item in row["values"]),
-                 "healthy committed offsets", 45)
-    started = datetime.now(timezone.utc) - timedelta(seconds=2)
-    call(simulator, "/internal/v1/control/scenarios", controller, {"name": scenario})
-    if scenario != "poison-message":
-        start_load(120, 175)
-    expected = {"db-pool": "DB_CONNECTION_ACQUIRE_TIMEOUT", "downstream-timeout": "GATEWAY_TIMEOUT",
-                "poison-message": "PAYMENT_DEAD_LETTERED"}[scenario]
-    await_result(lambda: call(simulator, "/internal/v1/telemetry/logs", telemetry),
-                 lambda row: any(item["code"] == expected and datetime.fromisoformat(item["observed_at"]) >= started
-                                 for item in row["values"]), "measured fault evidence")
-    current, report = investigate("Investigate the payment processing errors and propose a supported recovery", started)
-    if scenario == "poison-message":
-        assert current["state"] == "ESCALATED" and not report["recommendedActions"]
-        print("Measured invalid event escalated for review.")
     else:
-        assert current["state"] == "WAITING_APPROVAL", (current["state"], current["investigationId"] if "investigationId" in current else current["id"])
-        action = "/api/v1/actions/" + current["proposal_id"]
-        call(copilot, action + "/approve", operator, {"version": 1, "reason": "Reviewed local simulator evidence"}, str(uuid4()))
-        operation = call(copilot, action + "/execute", operator, {"version": 1}, str(uuid4()))["operationId"]
-        start_load(120, 150)
-        result = await_result(lambda: call(copilot, "/api/v1/action-executions/" + operation, viewer),
-                              lambda row: row["phase"] in ("RESOLVED", "ESCALATED"), "recovery verification", 200)
-        assert result["phase"] == "RESOLVED", result["failure_code"]
-        print(f"Operation {operation} verified against fresh measurements.")
+        assert current["state"] == "ANALYSIS_COMPLETE" and report["recommendedActions"]
+        data = {"alerts":[{"status":"firing","fingerprint":str(uuid4()),"startsAt":datetime.now(timezone.utc).isoformat(),
+                  "labels":{"service":"notifications","environment":"staging","alertname":"Delivery delays"}}]}
+        token = setting("WEBHOOK_TOKEN") or operator
+        accepted = call(copilot,"/api/v1/hooks/grafana",token,data)
+        assert accepted == call(copilot,"/api/v1/hooks/grafana",token,data)
+        path = "/api/v1/investigations/"+accepted[0]["investigationId"]
+        result = await_result(lambda:call(copilot,path,viewer),lambda v:v["state"] not in ("RUNNING","QUEUED"),"Grafana")
+        assert result["state"] == "ANALYSIS_COMPLETE"
+        evidence=call(copilot,path+"/evidence",viewer)
+        assert any(row["source"]=="code_read" and "Sender.java" in row["excerpt"] for row in evidence)
+        assert all("Catalog.java" not in row["excerpt"] for row in evidence)
+        expect_denied(copilot,"/api/v1/hooks/generic",400,token,{"id":"bad"})
+        expect_denied(copilot,"/api/v1/hooks/grafana",403,viewer,data)
+        print("Grafana batch and source isolation passed",accepted[0]["incidentId"])
+    print("Local smoke checks passed.")

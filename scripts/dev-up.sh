@@ -17,7 +17,7 @@ case "$2" in
     [[ $# -eq 4 && "$3" == --provider ]]
     export APP_MODE=live EMBEDDING_PROVIDER=ollama
     case "$4" in
-      ollama) export CHAT_MODEL_CONFIG_ID=local-investigator ;;
+      ollama) export CHAT_MODEL_CONFIG_ID=local-investigator OPENAI_API_KEY= ;;
       openai) export CHAT_MODEL_CONFIG_ID=hosted-investigator ;;
       *) printf '%s\n' 'Unknown provider' >&2; exit 2 ;;
     esac
@@ -28,9 +28,9 @@ if ! java -version 2>&1 | grep -Eq 'version "21([.+"]|$)'; then
   printf '%s\n' 'Set JAVA_HOME and PATH to a Java 21 JDK.' >&2
   exit 2
 fi
-./mvnw -B -ntp package -DskipTests
+./mvnw -B -ntp clean package -DskipTests
 docker compose up -d --build --wait --wait-timeout 180
-for binding in payment-simulator:8082 ops-mcp-server:8081 incident-copilot-app:8080; do
+for binding in ops-mcp-server:8081 incident-copilot-app:8080; do
   endpoint=$(docker compose port "${binding%:*}" "${binding#*:}")
   ready=false
   for attempt in {1..45}; do

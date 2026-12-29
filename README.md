@@ -54,4 +54,4 @@ On Apple Silicon, stop the demo first, then use `./scripts/mac-live.sh` for nati
 
 ### Upgrading an existing installation
 
-Stop old workers first. Flyway V8 preserves completed reports and historical records, and marks legacy in-flight work escalated for manual review. Old incidents have no trustworthy repository mapping. Re-submit them against a registered scope. The old simulator container, if present, is outside the new Compose definition. Stop it separately. Keep existing volumes and database credentials. The original brief and v1 replay data are historical records only.
+Stop old workers first. Flyway V8 preserves completed reports and historical records, and marks legacy in-flight work escalated for manual review. Old incidents have no trustworthy repository mapping. Re-submit them against a registered scope. Keep existing volumes and database credentials. Leave versioned SQL migrations unchanged so Flyway can validate previously applied checksums.

@@ -7,7 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class MarkdownChunksTest {
     @Test
     void preservesOriginalOffsetsWithUnicodeAndOverlap() {
-        String content = "# Measurements\n" + "📈".repeat(900) + "\n## Timing\nThe pool was busy.";
+        String content = "# Measurements\n" + "📈".repeat(900) + "\n## Timing\nThe index was busy.";
         var chunks = MarkdownChunks.split(content, "Runbook");
         assertThat(chunks).hasSize(3);
         assertThat(chunks.get(1).start()).isLessThan(chunks.getFirst().end());
@@ -22,8 +22,8 @@ class MarkdownChunksTest {
     @Test
     void demoEmbeddingsAreRepeatableAndLiveCannotUseThem() {
         var demo = new KnowledgeEmbedding("demo", "demo", "demo-test-embedding-v1", 768, "", "", "");
-        assertThat(demo.vector("pool timeout", true).split(",")).hasSize(768);
-        assertThat(demo.vector("pool timeout", true)).isEqualTo(demo.vector("pool timeout", false));
+        assertThat(demo.vector("lookup timeout", true).split(",")).hasSize(768);
+        assertThat(demo.vector("lookup timeout", true)).isEqualTo(demo.vector("lookup timeout", false));
         assertThatThrownBy(() -> new KnowledgeEmbedding("live", "demo", "demo-test-embedding-v1",
                 768, "", "", "")).isInstanceOf(IllegalArgumentException.class);
     }

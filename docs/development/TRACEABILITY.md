@@ -9,4 +9,4 @@
 | Retrieval | KnowledgeStore, MarkdownChunks | integration suite, seed script |
 | Console and replay | incident-copilot-app, evaluation/cases | check-console.py, evaluate.sh |
 
-The original specification and the older progress entries describe a retired deployment. Follow the root README for current commands.
+See the [quick start](../../README.md#quick-start) for commands and the [validation log](PROJECT_PROGRESS.md) for recorded results.

@@ -2,7 +2,7 @@
 
 Use Java 21, Docker Compose v2, Bash, curl, OpenSSL and Python 3.9+. Import the root Maven project into IntelliJ and select JDK 21. Run the [quick start](../../README.md#quick-start) from the root terminal. The setup script generates local credentials. Keep .env private. Use a separate Compose project name and unused COPILOT_PORT, OPS_PORT, KAFKA_PORT and POSTGRES_PORT when sharing a host.
 
-Run `./mvnw verify` with Docker available for integration tests. For debugging, start with breakpoints in IncidentIntake, AgentWorker, LogReader and SourceReader. Run the relevant JUnit test in IntelliJ. The original project specification is retained for historical context.
+Run `./mvnw verify` with Docker available for integration tests. For debugging, start with breakpoints in IncidentIntake, AgentWorker, LogReader and SourceReader. Run the relevant JUnit test in IntelliJ.
 
 ## Apple Silicon with 8 GB
 

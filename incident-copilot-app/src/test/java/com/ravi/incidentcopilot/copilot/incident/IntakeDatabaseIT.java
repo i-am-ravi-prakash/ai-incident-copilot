@@ -11,6 +11,7 @@ import org.springframework.beans.factory.DisposableBean;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.test.annotation.DirtiesContext;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -70,6 +71,31 @@ class IntakeDatabaseIT {
     }
 
     @Test
+    void upgradePreservesInboxEventsAndAllowsNewScopes() {
+        var config = Flyway.configure()
+                .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .defaultSchema("upgrade_test");
+        config.target("7").load().migrate();
+        var event = UUID.randomUUID();
+        db.update("INSERT INTO upgrade_test.inbox_events(event_id, payload_hash) VALUES (?, 'original')", event);
+
+        var current = config.target("latest").load();
+        current.migrate();
+        current.validate();
+        assertThat(db.queryForObject("SELECT payload_hash FROM upgrade_test.inbox_events WHERE event_id=?",
+                String.class, event)).isEqualTo("original");
+        db.update("INSERT INTO upgrade_test.inbox_events(source, event_id, payload_hash) VALUES ('generic', ?, 'new')", event);
+        assertThat(db.queryForObject("SELECT count(*) FROM upgrade_test.inbox_events WHERE event_id=?",
+                Integer.class, event)).isEqualTo(2);
+        db.update("""
+                INSERT INTO upgrade_test.incidents(id, source, source_event_id, service, environment,
+                    severity, summary, question, window_start, window_end, occurred_at, payload_hash)
+                VALUES (?, 'generic', ?, 'search', 'production', 'HIGH', 'Errors', 'Investigate',
+                    now() - interval '1 minute', now(), now(), 'new')
+                """, UUID.randomUUID(), event);
+    }
+
+    @Test
     void manualIdentityAndKeyReuseAreTransactional() {
         UUID id = UUID.randomUUID();
         Instant now = Instant.now();
@@ -113,8 +139,8 @@ class IntakeDatabaseIT {
     }
     @Test
     void knowledgeOnlySearchesPublishedVersionAndKeepsPriorSourceResolvable() {
-        String source = "pool-reindex";
-        var old = new KnowledgeStore.Input(source, "Pool runbook", "RUNBOOK", "# Pool\nold_acquisition_marker","catalog","local");
+        String source = "catalog-reindex";
+        var old = new KnowledgeStore.Input(source, "Catalog runbook", "RUNBOOK", "# Catalog\nold_lookup_marker","catalog","local");
         UUID first = knowledge.enqueue(old);
         assertThat(knowledge.enqueue(old)).isEqualTo(first);
         await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
@@ -122,20 +148,20 @@ class IntakeDatabaseIT {
         var published = knowledge.job(first);
         UUID doc = (UUID) published.get("document_id");
         UUID oldVersion = (UUID) published.get("version_id");
-        var updated = new KnowledgeStore.Input(source, "Pool runbook", "RUNBOOK", "# Pool\nnew_acquisition_marker","catalog","local");
+        var updated = new KnowledgeStore.Input(source, "Catalog runbook", "RUNBOOK", "# Catalog\nnew_lookup_marker","catalog","local");
         UUID next = knowledge.enqueue(updated);
         await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
                 assertThat(knowledge.job(next)).containsEntry("state", "COMPLETE"));
         UUID newVersion = (UUID) knowledge.job(next).get("version_id");
         assertThat(newVersion).isNotEqualTo(oldVersion);
         assertThat(knowledge.version(doc, oldVersion)).containsEntry("content", old.content());
-        String prose = "why new_acquisition_marker missingterm";
+        String prose = "why new_lookup_marker missingterm";
         assertThat(knowledge.search(prose, KnowledgeStore.Strategy.STRICT_HYBRID,"catalog","local"))
                 .allSatisfy(hit -> assertThat(hit.lexicalRank()).isNull());
         assertThat(knowledge.search(prose, KnowledgeStore.Strategy.HYBRID,"catalog","local"))
                 .anySatisfy(hit -> assertThat(hit.lexicalRank()).isEqualTo(1));
-        assertThat(knowledge.search("new_acquisition_marker",false,"notifications","staging")).isEmpty();
-        assertThat(knowledge.search("new_acquisition_marker",false,"catalog","local")).isNotEmpty()
+        assertThat(knowledge.search("new_lookup_marker",false,"notifications","staging")).isEmpty();
+        assertThat(knowledge.search("new_lookup_marker",false,"catalog","local")).isNotEmpty()
                 .allSatisfy(hit -> assertThat(hit.versionId()).isEqualTo(newVersion));
     }
 

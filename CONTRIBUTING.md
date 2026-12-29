@@ -1,6 +1,6 @@
 # Contributing
 
-Start with the [demo](README.md#quick-start) and [development setup](docs/development/SETUP.md). Use Java 21 and the Maven Wrapper. The [original brief](docs/development/AI_Incident_Copilot_Codex_Project_Spec.md) records the initial requirements. Current paths and commands live in the README.
+Start with the [demo](README.md#quick-start) and [development setup](docs/development/SETUP.md). Use Java 21 and the Maven Wrapper. The [project specification](docs/development/AI_Incident_Copilot_Codex_Project_Spec.md) describes the scope and acceptance criteria. Current paths and commands live in the README.
 
 ## Before submitting a change
 

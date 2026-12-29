@@ -12,7 +12,7 @@ class RetrievalQueryTest {
 
     @Test
     void neverBroadensExplicitSearchOperators() {
-        for (String query : java.util.List.of("pool -gateway", "\"slow pool\"", "pool OR gateway", "-delay")) {
+        for (String query : java.util.List.of("lookup -cache", "\"slow lookup\"", "lookup OR cache", "-delay")) {
             assertThat(KnowledgeStore.relaxedQuery(query)).isEmpty();
         }
     }

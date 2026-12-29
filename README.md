@@ -1,57 +1,40 @@
 # AI Incident Copilot
 
-Investigate an alert using logs, source code at a pinned GitHub revision, and reviewed runbooks. The Copilot produces a report with citations, hypotheses, unknowns and suggested next steps. It has **read-only access** to monitored services. No recovery command, code change or deployment is available to the model.
+AI Incident Copilot helps on-call engineers trace an alert to the code involved, assess likely causes and decide what to check next.
 
-**Java 21 · Spring Boot · Spring AI · MCP · Kafka · PostgreSQL · pgvector**
+It brings together logs, GitHub source code and lessons from past incidents in one report. Engineers can follow each citation back to the evidence and see which questions remain open.
 
-## Quick start
+## How an investigation works
 
-Use Java 21, Docker Compose v2, Bash, Python 3.9+, curl and OpenSSL. Start Docker Desktop, then run from the repository root.
-
-```bash
-./scripts/dev-up.sh --mode demo
-./scripts/demo.sh
-python3 scripts/check-console.py
+```mermaid
+flowchart TD
+    A["Alert from Grafana, Datadog or another source"] --> B["Identify the service, environment and time window"]
+    B --> C["AI agent chooses what to investigate"]
+    C --> D["Read logs from Loki or Datadog"]
+    C --> E["Inspect code at a specific GitHub commit"]
+    C --> F["Find relevant runbooks and past incidents"]
+    D --> G["Compare findings and check citations"]
+    E --> G
+    F --> G
+    G --> H["Report findings, possible causes and gaps"]
+    H --> I["Engineer reviews the evidence and decides what to do"]
 ```
-
-Open [the incident console](http://127.0.0.1:8080/ui/incidents) or use the address printed by the launcher. Sign in as `operator` or `viewer` using the corresponding `UI_OPERATOR_PASSWORD` or `UI_VIEWER_PASSWORD` from the generated private `.env`. The demo script indexes four documents and submits manual, generic and Datadog catalog alerts plus a Grafana webhook for notifications. Select an investigation to inspect the captured source lines and logs. Use `./scripts/dev-down.sh` to stop this project without deleting its volumes.
-
-The default registry serves **synthetic replay evidence** for two independent service scopes. Demo mode uses scripted checks and deterministic embeddings. Live mode uses a real model and embeddings. Switching models does not turn fixtures into provider data.
 
 ## Example investigation
 
-A catalog lookup logs a null pointer exception at `Catalog.java:3`. The investigator searches for the file, captures the surrounding code, checks for recent changes and retrieves the catalog runbook. The source shows a call to `item.name()`. A missing item is a hypothesis. The suggested next step is to reproduce the lookup with a missing record and inspect the caller. There is no assertion that a deployment caused the exception or that it was fixed.
+In this sample incident, catalog lookups are failing. The Copilot follows a stack trace to the line where the request failed.
 
-## Connect a service
+| Question | Finding |
+| --- | --- |
+| What failed? | The log records a `NullPointerException` at `Catalog.java:3` and identifies `item` as null. |
+| Where did it happen? | The matching line calls `item.name()`. |
+| What might explain it? | A lookup may have returned no matching record. The log alone cannot establish why `item` was null. |
+| What should the engineer check? | Reproduce the lookup with a missing record and inspect how the caller handles an empty result. |
 
-Register a service and environment, configure its log provider and select an exact GitHub commit. No code or database changes to the monitored application are required. Follow [provider setup and webhook examples](docs/API.md). Use only sources you are authorized to inspect. A hosted model receives excerpts, so review the [security boundaries](docs/SECURITY.md) first.
+## Engineering decisions
 
-```mermaid
-flowchart LR
-    A[Grafana / Datadog / generic webhook] --> I[Incident intake]
-    B[Manual API / UI / Kafka] --> I
-    I --> D[(PostgreSQL)]
-    D --> W[Leased investigation worker]
-    W <--> L[Spring AI chat in live mode]
-    W <--> M[Read-only MCP server]
-    M --> G[GitHub at pinned SHA]
-    M --> T[Loki or Datadog logs]
-    W --> K[Scoped hybrid retrieval]
-    K --> D
-    W --> V[Citation validation]
-    V --> R[Report and evidence console]
-```
+- **Keep investigations separate.** Each registered service and environment maps to its own log source, repository path and commit. Adding a service requires configuration, with no changes to its application code.
+- **Give the agent limited access.** The model chooses which read-only tools to call. The application enforces the scope and limits the number of calls. The agent cannot edit code, restart services or deploy fixes.
+- **Make uncertainty visible.** The Copilot checks that citations point to evidence collected during the investigation. If the evidence is insufficient, it escalates the incident for human review.
 
-## Local validation
-
-```bash
-./mvnw verify
-python3 scripts/validate-evaluation.py
-./scripts/evaluate.sh --mode demo --max-cases 40
-```
-
-On Apple Silicon, stop the demo first, then use `./scripts/mac-live.sh` for native Ollama and `./scripts/mac-stop.sh` to stop. This may download models. See [setup](docs/development/SETUP.md), [agent](docs/AGENT.md), [MCP](docs/MCP.md), [retrieval](docs/RAG.md), [architecture](docs/ARCHITECTURE.md), [interview guide](docs/SYSTEM_DESIGN.md), [evaluation](docs/EVALUATION.md), [observability](docs/OBSERVABILITY.md) and [validation log](docs/development/PROJECT_PROGRESS.md).
-
-### Upgrading an existing installation
-
-Stop old workers first. Flyway V8 preserves completed reports and historical records, and marks legacy in-flight work escalated for manual review. Old incidents have no trustworthy repository mapping. Re-submit them against a registered scope. Keep existing volumes and database credentials. Leave versioned SQL migrations unchanged so Flyway can validate previously applied checksums.
+[Architecture](docs/ARCHITECTURE.md) · [AI investigation workflow](docs/AGENT.md) · [Evidence retrieval](docs/RAG.md) · [System design trade-offs](docs/SYSTEM_DESIGN.md)

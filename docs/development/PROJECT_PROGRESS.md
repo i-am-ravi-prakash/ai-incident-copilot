@@ -1,5 +1,9 @@
 # Project progress
 
+## Interview overview
+
+Reworked the README around an investigation diagram, a catalog example and design decisions. Moved launch, replay and upgrade instructions to the development guide. Checked tracked Markdown links and section anchors with Python and ran `git diff --check`. Documentation changes only.
+
 ## Repository cleanup · 2026-12-29
 
 Removed 103 obsolete data and documentation files, refreshed the specification and aligned test examples with the current services. Kept applied Flyway migrations unchanged for checksum compatibility.

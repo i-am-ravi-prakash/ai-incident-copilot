@@ -9,4 +9,4 @@
 | Retrieval | KnowledgeStore, MarkdownChunks | integration suite, seed script |
 | Console and replay | incident-copilot-app, evaluation/cases | check-console.py, evaluate.sh |
 
-See the [quick start](../../README.md#quick-start) for commands and the [validation log](PROJECT_PROGRESS.md) for recorded results.
+See the [quick start](SETUP.md#quick-start) for commands and the [validation log](PROJECT_PROGRESS.md) for recorded results.

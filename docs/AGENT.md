@@ -9,3 +9,5 @@ Report validation enforces known, distinct evidence IDs, disjoint supporting and
 The scripted adapter matches a single Java-style stack frame, resolves a unique path and checks for the corresponding line. Its null-reference and timeout examples are intentionally limited. It escalates ambiguous or missing evidence. The live model may choose different tools.
 
 For live investigations, an unambiguous Java frame in log results can trigger a bounded filename lookup and line read. These operations consume the same tool budget. The model receives the captured source context and can still escalate.
+
+After citation validation, a completed report also needs a non-contradicted hypothesis with supporting evidence IDs. If the model supplies only observations, the application preserves them, removes the unsupported summary and recommendations, and escalates for review. The same guard applies to replay. It does not prove the meaning of a cited claim.

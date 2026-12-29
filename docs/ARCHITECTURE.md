@@ -1,11 +1,13 @@
 # Architecture
 
-Two Java processes share small contracts. The Copilot owns incident state, reports, retrieval, authentication, and model calls. The operations MCP server owns read-only log and source adapters. Each loads the same service registry. Neither connects to a monitored service's database.
+Two independently built applications communicate over Kafka and MCP. Each has a separate PostgreSQL database. Incident Context Gateway owns all provider adapters, webhook credentials and private routing. AI Incident Copilot owns investigation state, model calls, retrieval, captured evidence and reports.
 
-1. Manual intake, authenticated webhooks, or Kafka supply service, environment and a bounded window. The registry selects repository, root, revision and provider. PostgreSQL stores a snapshot with the incident.
-2. Intake commits an incident, queued run, deduplication key and lifecycle event atomically. The broker can redeliver. A conflicting event with the same identity is rejected. Outbox publication is at least once.
-3. AgentWorker claims work with SKIP LOCKED, refreshes a fenced lease and reserves the model/tool budget before each operation. External I/O happens outside the claim transaction.
-4. The model can select tools. The server fixes their scope and rejects arbitrary hosts, commands and unregistered targets. A changed registry snapshot escalates the run.
-5. A validated JSON report links to immutable captured evidence. Engineers decide whether to act independently. There is no write tool or recovery worker.
+1. The gateway authenticates a webhook, normalizes its time and severity and resolves the service scope. One transaction records a redacted alert in an outbox. A 202 response confirms durable acceptance and returns an event ID.
+2. The relay leases due events, commits the lease and publishes to ops.alerts.v1. Failed or interrupted deliveries can repeat. The Copilot deduplicates by source and event ID and rejects conflicting payloads. Operators can also start an investigation from the console.
+3. At startup the Copilot retrieves public scopes through authenticated GET /api/v1/scopes. A binding identifies the gateway mapping. Stale gateway events are rejected to the dead-letter path. Stored investigations with an obsolete mapping must be resubmitted. Existing completed reports remain readable.
+4. AgentWorker claims work with SKIP LOCKED and refreshes a fenced lease. It attaches the stored scope and window to read-only MCP requests. The model supplies only tool-specific arguments. The gateway checks the scope and accesses a provider only on demand. Scope discovery itself does not query providers.
+5. The Copilot validates scope, time window, schema version and citations before presenting evidence. Reviewed runbooks stay in the Copilot. Provider failures and unavailable evidence are visible in investigation steps. An engineer decides whether to act.
 
-See [workflow](WORKFLOW_AND_RECOVERY.md), [design trade-offs](SYSTEM_DESIGN.md) and [configuration](API.md).
+The registry is loaded at startup. Restart both applications after a mapping change. There is no automatic deployment discovery. Use separate deployments for distinct trust boundaries. The gateway checks the scope and maximum window for a trusted service client. Its bearer token is not restricted to one incident.
+
+See [contracts](API.md), [tool boundaries](MCP.md), [workflow](WORKFLOW_AND_RECOVERY.md) and [design trade-offs](SYSTEM_DESIGN.md).

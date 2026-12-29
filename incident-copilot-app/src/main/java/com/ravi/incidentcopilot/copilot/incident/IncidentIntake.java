@@ -187,6 +187,13 @@ public class IncidentIntake {
                 """, severity, severity, state, state, size, (long) page * size);
     }
 
+    public Accepted byEvent(UUID eventId) {
+        var ids = db.queryForList("SELECT id FROM incidents WHERE source_event_id=? AND source LIKE 'kafka:gateway.%'",
+                UUID.class,eventId);
+        if (ids.size()!=1) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Event not yet consumed");
+        return accepted(ids.getFirst());
+    }
+
     public Map<String, Object> detail(UUID id) {
         var rows = db.queryForList("""
                 SELECT id,mapping::text AS mapping, source, service, environment, severity, summary, question, window_start, window_end, created_at

@@ -85,6 +85,8 @@ public class AgentTools {
         }
         Map<String,Object> input=json.convertValue(args,new com.fasterxml.jackson.core.type.TypeReference<>() {});
         kind.validate(input);
+        if (kind==InvestigationTool.ops_database_diagnostics && !target.diagnostics())
+            throw new IllegalArgumentException("Diagnostics unavailable");
         Map<String,Object> mapping=json.convertValue(target,new com.fasterxml.jackson.core.type.TypeReference<>() {});
         input.putAll(mapping);
         input.put("from",from.toString());
@@ -110,7 +112,9 @@ public class AgentTools {
                 throw new IllegalStateException("MCP source unavailable");
             }
             var data=json.readTree(text.text());
-            if(!data.path("scope").equals(json.valueToTree(target)) || !data.has("values"))
+            if(data.path("schemaVersion").asInt()!=1 || !data.path("scope").equals(json.valueToTree(target))
+                    || !from.equals(Instant.parse(data.path("from").asText()))
+                    || !to.equals(Instant.parse(data.path("to").asText())) || !data.has("values"))
                 throw new IllegalStateException("Scope mismatch");
             return data;
         }

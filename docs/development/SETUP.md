@@ -4,6 +4,9 @@ Use Java 21, Docker Compose v2, Bash, curl, OpenSSL and Python 3.9+. Import the 
 
 ## Quick start
 
+Check out `incident-context-gateway` alongside this repository or set GATEWAY_DIR to its absolute path. The launcher builds both checkouts and starts one shared Kafka broker plus separate PostgreSQL volumes. Use this integrated launcher on its own. Stop any earlier stack before upgrading. The gateway now owns /api/v1/hooks/* and /mcp on port 8081. The console and operator API remain on 8080. For an existing installation keep the original .env and run scripts/setup.sh to generate missing credentials.
+
+
 Start Docker Desktop, then run from the repository root.
 
 ```bash
@@ -24,7 +27,7 @@ python3 scripts/validate-evaluation.py
 ./scripts/evaluate.sh --mode demo --max-cases 40
 ```
 
-Keep Docker running for integration tests and the demo stack running for replay. For debugging, start with breakpoints in IncidentIntake, AgentWorker, LogReader and SourceReader. Run the relevant JUnit test in IntelliJ.
+Keep Docker running for integration tests and the demo stack running for replay. For debugging, start with breakpoints in IncidentIntake and AgentWorker here, and LogReader and SourceReader in the gateway. Run the relevant JUnit test in IntelliJ.
 
 ## Apple Silicon with 8 GB
 

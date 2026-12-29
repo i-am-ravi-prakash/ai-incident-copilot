@@ -4,8 +4,8 @@ Investigate incidents for registered services. Give engineers a report that sepa
 
 ## Requirements
 
-1. Accept manual submissions, Kafka events and authenticated Grafana, Datadog and generic webhooks. Validate scope and time window, deduplicate retries and reject conflicting payloads.
-2. Snapshot the configured service, environment, log provider, repository root and commit. Never let alert contents or model output change these boundaries.
+1. Accept manual submissions and Kafka events. The separate Incident Context Gateway authenticates and normalizes provider webhooks. Validate scope and time window, deduplicate retries and reject conflicting payloads.
+2. Snapshot the service, environment, revision and binding published by the gateway. Never let alert contents or model output change these boundaries.
 3. Use bounded MCP tools to read logs, search paths, inspect source lines and review changes. Treat external content as untrusted. Keep provider credentials outside model inputs.
 4. Retrieve reviewed documents by service, environment, active version and embedding collection. Keep evaluation labels separate from retrieved knowledge.
 5. Persist work and evidence in PostgreSQL. Fence stale workers, limit model turns and tool calls, and keep provider calls outside database transactions.

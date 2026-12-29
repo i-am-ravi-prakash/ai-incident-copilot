@@ -30,6 +30,10 @@ import static org.awaitility.Awaitility.await;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 class IntakeDatabaseIT {
+    @org.springframework.test.context.bean.override.convention.TestBean(methodName =
+            "com.ravi.incidentcopilot.copilot.incident.TestScopes#registry")
+    com.ravi.incidentcopilot.contracts.ServiceRegistry registry;
+
     private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(
             DockerImageName.parse("pgvector/pgvector:0.8.1-pg17").asCompatibleSubstituteFor("postgres"));
     private static final KafkaContainer KAFKA = new KafkaContainer(DockerImageName.parse("apache/kafka:3.9.1"));

@@ -10,7 +10,7 @@ Local Compose pins `pgvector/pgvector:0.8.1-pg17` and `apache/kafka:3.9.1`. Kafk
 
 Springdoc OpenAPI 2.10.1 provides the authenticated OpenAPI endpoint. [Springdoc compatibility matrix](https://springdoc.org/v2/faq.html)
 
-The runtime image uses Eclipse Temurin `21.0.11_10-jre` (multi-platform manifest `sha256:c8e00005c840f4e15a98dee36caf8b7be1e385350d63f4eb4a91e465bffa98a1`, resolved locally). The host Maven Wrapper builds the application and MCP server once before Compose assembles the runtime images. This avoids rebuilding the reactor separately in each container build.
+The runtime image uses Eclipse Temurin `21.0.11_10-jre` (multi-platform manifest `sha256:c8e00005c840f4e15a98dee36caf8b7be1e385350d63f4eb4a91e465bffa98a1`, resolved locally). Each repository builds its own application JAR before Compose assembles the runtime images. This avoids rebuilding the reactor separately in each container build.
 
 The generic local chat candidate is `qwen2.5:7b`. Ollama marks the tag as tool-capable and reports a 4.7 GB artifact. The default hosted candidate is `gpt-4.1-mini`. Provider documentation describes function calling. The code registers both candidates. [Ollama model tag](https://ollama.com/library/qwen2.5:7b) [OpenAI model reference](https://developers.openai.com/api/docs/models/gpt-4.1-mini)
 

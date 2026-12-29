@@ -129,7 +129,7 @@ class AgentWorker {
                 }
                 Report report = AgentModels.DEMO.equals(run.config()) ? scripted(run) : nativeChat(run);
                 validateEvidence(run, report);
-                finish(run, report, null);
+                finish(run, report.requireCitedHypothesis(), null);
             } catch (ModelFailure failure) {
                 finish(run, Report.insufficient("The chat provider failed. Inspect the model step."), failure.getMessage());
             } catch (BudgetExceeded budget) {
@@ -160,6 +160,7 @@ class AgentWorker {
         };
         var logs = call.apply("ops_search_logs",Map.of());
         StackFrame.capture(logs,call);
+        if (scope(run).diagnostics()) call.apply("ops_database_diagnostics",Map.of());
         call.apply("code_changes",Map.of());
         call.apply(AgentTools.KNOWLEDGE, Map.of("query",ScriptedInvestigator.query(checks)));
         return ScriptedInvestigator.report(checks);
@@ -170,7 +171,7 @@ class AgentWorker {
         List<Message> messages = new ArrayList<>();
         messages.add(new SystemMessage(prompt));
         messages.add(new UserMessage(encode(Map.of("question", Redact.text(run.question()), "service", scope(run).service(),
-                "environment", scope(run).environment(), "revision", scope(run).revision(), "deploymentConfirmed",scope(run).deployed(), "windowStart", run.start(), "windowEnd", run.end()))));
+                "environment", scope(run).environment(), "revision", scope(run).revision(), "deploymentConfirmed",scope(run).deployed(), "diagnosticsAvailable",scope(run).diagnostics(), "windowStart", run.start(), "windowEnd", run.end()))));
         var earlier = db.queryForList("""
                 SELECT id,source,excerpt::text FROM evidence_items
                 WHERE investigation_id=? ORDER BY captured_at LIMIT 12

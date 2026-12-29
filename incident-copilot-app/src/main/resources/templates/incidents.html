@@ -10,7 +10,7 @@
     <form method="post" th:action="@{/ui/incidents}" th:if="${operator}">
         <input type="hidden" name="key" th:value="${formKey}">
         <label>Service / environment <select name="scope" required>
-            <option th:each="target : ${targets}" th:value="${target.key()}" th:text="${target.key() + ' · ' + target.logs()}"></option>
+            <option th:each="target : ${targets}" th:value="${target.key()}" th:text="${target.key() + ' · ' + target.revision()}"></option>
         </select></label>
         <label>Investigation question <input name="question" required maxlength="500"></label>
         <button>Queue investigation</button>

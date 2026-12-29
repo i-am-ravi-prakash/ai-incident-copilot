@@ -69,6 +69,16 @@ def expect_denied(base, path, status, token=None, payload=None):
     raise RuntimeError(f"Request unexpectedly succeeded for {path}")
 
 
+def delivered(accepted):
+    def lookup():
+        try:
+            return call(copilot, "/api/v1/events/" + accepted[0]["eventId"], viewer)
+        except HTTPError as error:
+            if error.code != 404:
+                raise
+    return await_result(lookup, bool, "Kafka event delivery")
+
+
 def create(question, start=None):
     end = datetime.now(timezone.utc)
     key = str(uuid4())
@@ -81,7 +91,12 @@ def create(question, start=None):
 
 
 def investigate(question, start=None):
-    run = create(question, start)
+    if args.mode == "live":
+        alert = {"id":str(uuid4()), "timestamp":int(time.time()), "title":question,
+                 "service":"catalog","environment":"local","severity":"P1"}
+        run = delivered(call(mcp,"/api/v1/hooks/generic",setting("WEBHOOK_TOKEN"),alert))["investigationId"]
+    else:
+        run = create(question, start)
     path = "/api/v1/investigations/" + run
     current = await_result(lambda: call(copilot, path, viewer),
                            lambda row: row["state"] not in ("QUEUED", "RUNNING"),
@@ -117,18 +132,18 @@ if args.command == "smoke":
     status = call(copilot, "/api/v1/status", viewer)
     assert status["executionMode"] == args.mode
     if args.mode == "demo":
-        token = setting("WEBHOOK_TOKEN") or operator
+        token = setting("WEBHOOK_TOKEN")
         alert = {"id":str(uuid4()),"timestamp":int(time.time()),"title":"Catalog error",
                  "service":"catalog","environment":"local","severity":"P1"}
         seen = set()
         for provider in ("datadog","generic"):
             endpoint = "/api/v1/hooks/" + provider
-            accepted = call(copilot, endpoint, token, alert)
-            assert accepted == call(copilot, endpoint, token, alert)
-            seen.add(accepted[0]["incidentId"])
-            expect_denied(copilot, endpoint, 409, token, dict(alert, title="Different content"))
-            expect_denied(copilot, endpoint, 400, token, dict(alert, service="unregistered"))
-            path = "/api/v1/investigations/" + accepted[0]["investigationId"]
+            accepted = call(mcp, endpoint, token, alert)
+            assert accepted == call(mcp, endpoint, token, alert)
+            seen.add(delivered(accepted)["incidentId"])
+            expect_denied(mcp, endpoint, 409, token, dict(alert, title="Different content"))
+            expect_denied(mcp, endpoint, 400, token, dict(alert, service="unregistered"))
+            path = "/api/v1/investigations/" + delivered(accepted)["investigationId"]
             result = await_result(lambda: call(copilot, path, viewer),
                                   lambda row: row["state"] not in ("QUEUED","RUNNING"), provider)
             assert result["state"] == "ANALYSIS_COMPLETE"
@@ -141,16 +156,16 @@ if args.command == "smoke":
         assert current["state"] == "ANALYSIS_COMPLETE" and report["recommendedActions"]
         data = {"alerts":[{"status":"firing","fingerprint":str(uuid4()),"startsAt":datetime.now(timezone.utc).isoformat(),
                   "labels":{"service":"notifications","environment":"staging","alertname":"Delivery delays"}}]}
-        token = setting("WEBHOOK_TOKEN") or operator
-        accepted = call(copilot,"/api/v1/hooks/grafana",token,data)
-        assert accepted == call(copilot,"/api/v1/hooks/grafana",token,data)
-        path = "/api/v1/investigations/"+accepted[0]["investigationId"]
+        token = setting("WEBHOOK_TOKEN")
+        accepted = call(mcp,"/api/v1/hooks/grafana",token,data)
+        assert accepted == call(mcp,"/api/v1/hooks/grafana",token,data)
+        path = "/api/v1/investigations/"+delivered(accepted)["investigationId"]
         result = await_result(lambda:call(copilot,path,viewer),lambda v:v["state"] not in ("RUNNING","QUEUED"),"Grafana")
         assert result["state"] == "ANALYSIS_COMPLETE"
         evidence=call(copilot,path+"/evidence",viewer)
         assert any(row["source"]=="code_read" and "Sender.java" in row["excerpt"] for row in evidence)
         assert all("Catalog.java" not in row["excerpt"] for row in evidence)
-        expect_denied(copilot,"/api/v1/hooks/generic",400,token,{"id":"bad"})
-        expect_denied(copilot,"/api/v1/hooks/grafana",403,viewer,data)
-        print("Grafana batch and source isolation passed",accepted[0]["incidentId"])
+        expect_denied(mcp,"/api/v1/hooks/generic",400,token,{"id":"bad"})
+        expect_denied(mcp,"/api/v1/hooks/grafana",401,viewer,data)
+        print("Grafana batch and source isolation passed",delivered(accepted)["incidentId"])
     print("Local smoke checks passed.")

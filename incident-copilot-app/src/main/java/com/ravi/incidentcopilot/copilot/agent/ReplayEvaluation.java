@@ -80,6 +80,7 @@ class ReplayEvaluation {
                 tokens = output.tokens();
             }
             report.validateEvidence(replay.sources, replay.evidence);
+            report = report.requireCitedHypothesis();
         } catch (RuntimeException | IOException error) {
             report = null;
             failure = "EVALUATION_DEPENDENCY_OR_OUTPUT_FAILED";

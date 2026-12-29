@@ -37,7 +37,7 @@ with session.open(dashboard, timeout=15) as response:
         raise SystemExit("Missing recorded operations on dashboard")
 print("Viewer dashboard rendered with operational steps")
 jaeger = "http://127.0.0.1:" + setting("JAEGER_PORT", "16686")
-expected = {"incident-copilot-app", "ops-mcp-server"}
+expected = {"incident-copilot-app", "incident-context-gateway"}
 for attempt in range(12):
     with urlopen(jaeger + "/api/traces?service=incident-copilot-app&lookback=5m&limit=100", timeout=10) as r:
         for trace in json.load(r)["data"] or []:

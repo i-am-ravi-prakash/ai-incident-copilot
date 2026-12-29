@@ -50,15 +50,37 @@ services:
       timeout: 4s
       retries: 30
 
-  ops-mcp-server:
+  context-db:
+    image: pgvector/pgvector:0.8.1-pg17
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?run scripts/setup.sh}
+      GATEWAY_DB_PASSWORD: ${GATEWAY_DB_PASSWORD:?run scripts/setup.sh}
+    volumes:
+      - context-data:/var/lib/postgresql/data
+      - ${GATEWAY_DIR:-../incident-context-gateway}/init-db.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "localhost", "-U", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  incident-context-gateway:
     build:
-      context: .
-      dockerfile: infra/local/Dockerfile
-      args:
-        MODULE: ops-mcp-server
+      context: ${GATEWAY_DIR:-../incident-context-gateway}
+    volumes:
+      - ${GATEWAY_EVIDENCE_DIR:-./.local/context/evidence}:/evidence:ro
+      - ${GATEWAY_DIAGNOSTICS_DIR:-./.local/context/diagnostics}:/diagnostics:ro
+    depends_on:
+      context-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
     environment:
       BIND_ADDRESS: 0.0.0.0
       PORT: 8081
+      GATEWAY_DB_URL: jdbc:postgresql://context-db:5432/context
+      GATEWAY_DB_PASSWORD: ${GATEWAY_DB_PASSWORD:?run scripts/setup.sh}
+      WEBHOOK_TOKEN: ${WEBHOOK_TOKEN:?run scripts/setup.sh}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       OPS_MCP_TOKEN: ${OPS_MCP_TOKEN:-}
       SERVICE_REGISTRY: ${SERVICE_REGISTRY:-}
       COPILOT_GITHUB_TOKEN: ${COPILOT_GITHUB_TOKEN:-}
@@ -82,8 +104,6 @@ services:
       COPILOT_DB_PASSWORD: ${COPILOT_DB_PASSWORD:?run scripts/setup.sh}
       COPILOT_DB_SCHEMA: ${COPILOT_DB_SCHEMA:-copilot_demo}
       OPS_MCP_TOKEN: ${OPS_MCP_TOKEN:-}
-      SERVICE_REGISTRY: ${SERVICE_REGISTRY:-}
-      WEBHOOK_TOKEN: ${WEBHOOK_TOKEN:-}
       API_VIEWER_TOKEN: ${API_VIEWER_TOKEN:-}
       API_OPERATOR_TOKEN: ${API_OPERATOR_TOKEN:-}
       UI_VIEWER_PASSWORD: ${UI_VIEWER_PASSWORD:-}
@@ -100,7 +120,7 @@ services:
       EMBEDDING_MODEL_DIGEST: ${EMBEDDING_MODEL_DIGEST:-}
       COPILOT_DB_URL: jdbc:postgresql://postgres:5432/copilot
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      OPS_MCP_URL: http://ops-mcp-server:8081
+      OPS_MCP_URL: http://incident-context-gateway:8081
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -108,7 +128,7 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
-      ops-mcp-server:
+      incident-context-gateway:
         condition: service_started
     ports:
       - "127.0.0.1:${COPILOT_PORT:-8080}:8080"
@@ -123,6 +143,7 @@ services:
     volumes:
       - ollama:/root/.ollama
 volumes:
+  context-data:
   postgres:
   kafka:
   ollama:

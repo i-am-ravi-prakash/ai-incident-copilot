@@ -9,6 +9,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/incident-context-gateway
+          ref: fadceedec3043ce60bc9aca35572df9a4f010555
+          path: incident-context-gateway
+          persist-credentials: false
+      - run: echo "GATEWAY_DIR=$GITHUB_WORKSPACE/incident-context-gateway" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

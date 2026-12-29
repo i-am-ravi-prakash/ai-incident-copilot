@@ -54,6 +54,11 @@ class IncidentEndpoints {
         return intake.list(page, size, severity, state);
     }
 
+    @GetMapping("/events/{eventId}")
+    IncidentIntake.Accepted byEvent(@PathVariable UUID eventId) {
+        return intake.byEvent(eventId);
+    }
+
     @GetMapping("/incidents/{id}")
     Map<String, Object> detail(@PathVariable UUID id) {
         return intake.detail(id);

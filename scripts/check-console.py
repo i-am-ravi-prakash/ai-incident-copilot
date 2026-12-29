@@ -21,9 +21,10 @@ csrf = re.search(r'name="_csrf"[^>]*value="([^"]+)"',login).group(1)
 fetch("/login",urlencode({"username":"operator","password":config["UI_OPERATOR_PASSWORD"],"_csrf":csrf}).encode())
 page = fetch("/ui/incidents")
 assert "catalog/local" in page and "notifications/staging" in page
-links = re.findall(r'href="(/ui/incidents/[0-9a-f-]{36})"',page)
-assert len(links)>=2
-for link in links[:2]:
+for scope in ("catalog / local","notifications / staging"):
+    rows = re.findall(r"<li>(.*?)</li>",page,re.S)
+    row = next(r for r in rows if scope in r and "ANALYSIS_COMPLETE" in r)
+    link = re.search(r'href="(/ui/incidents/[0-9a-f-]{36})"',row).group(1)
     report = fetch(link)
     assert "code_read" in report and "REPLAY_EVIDENCE" in report and "advisory only" in report
 assert "Knowledge" in fetch("/ui/knowledge")

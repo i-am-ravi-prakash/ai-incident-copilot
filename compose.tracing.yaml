@@ -24,8 +24,8 @@ services:
     environment:
       <<: *agent
       OTEL_SERVICE_NAME: incident-copilot-app
-  ops-mcp-server:
+  incident-context-gateway:
     volumes: *mount
     environment:
       <<: *agent
-      OTEL_SERVICE_NAME: ops-mcp-server
+      OTEL_SERVICE_NAME: incident-context-gateway

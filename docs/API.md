@@ -1,6 +1,6 @@
 # Connect alerts, logs and a repository
 
-Set **SERVICE_REGISTRY** in the private root `.env` as one single-quoted JSON array. This replaces [the built-in example registry](../incident-contracts/src/main/resources/services.json). Each service/environment pair is unique. Substitute a real repository, source directory and full lowercase commit SHA.
+Set **SERVICE_REGISTRY** in the private root `.env` as one single-quoted JSON array. This replaces the gateway’s built-in catalog and notifications examples. Each service/environment pair is unique. Substitute a real repository, source directory and full lowercase commit SHA.
 
 ```dotenv
 SERVICE_REGISTRY='[{"service":"search","environment":"production","logs":"loki","repository":"example/search","root":"src","revision":"0123456789abcdef0123456789abcdef01234567","deployed":false}]'
@@ -13,9 +13,11 @@ LOKI_URL=https://logs.example.org
 - Restart both services after changes. Never include credentials in the registry. Provider hosts come exclusively from administrator settings. The built-in demo and seed commands require example scopes.
 - Use `./scripts/dev-up.sh --mode live --provider ollama` with the configured embedding model and digest, or use demo mode to test transport with scripted checks. For a custom registry submit your own alert and knowledge. Local demo scripts assume the bundled services.
 
+- File input uses `logs:"file"` and a read-only mount at /evidence/{service}/{environment}/application.log in the gateway. Use one timestamped file per scope. For optional PostgreSQL diagnostics or a local source snapshot see the incident-context-gateway operating guide.
+
 ## Authenticated HTTP ingestion
 
-Use JSON with a dedicated `Authorization: Bearer <WEBHOOK_TOKEN>` header. The operator API token is also accepted. A hook token cannot browse investigations. The default bind is loopback. Use authenticated TLS ingress if a hosted provider needs to reach the endpoint. Never publish the development server directly.
+Use JSON with a dedicated `Authorization: Bearer <WEBHOOK_TOKEN>` header. Send hooks to the gateway on port 8081. The Copilot API tokens cannot submit hooks. A hook token cannot browse investigations. The default bind is loopback. Use authenticated TLS ingress if a hosted provider needs to reach the endpoint. Never publish the development server directly.
 
 For `POST /api/v1/hooks/generic` and `POST /api/v1/hooks/datadog`, configure a custom payload with a stable alert ID, event time (ISO UTC or Unix seconds/milliseconds), service, environment, severity and title. For Datadog, map the alert fields and tags into this shape. The adapter does not assume a default Datadog notification template.
 
@@ -29,7 +31,7 @@ For `POST /api/v1/hooks/grafana`, configure the contact point with service and e
 {"alerts":[{"status":"firing","fingerprint":"abc","startsAt":"2026-12-28T12:00:00Z","labels":{"service":"search","environment":"production","severity":"critical","alertname":"Search failures"},"annotations":{"summary":"Search endpoint is returning HTTP 500"}}]}
 ```
 
-Webhooks use a 15-minute lookback ending at the alert timestamp. Batches are atomic, up to 50 alerts and 64 KiB. Responses are HTTP 202 arrays of incidentId and investigationId. Repeat identical inputs reuse the IDs. Conflicting content returns 409. Invalid scopes return 400.
+Webhooks use a 15-minute lookback ending at the alert timestamp. Batches are atomic, up to 50 alerts and 64 KiB. Responses are HTTP 202 arrays of eventId objects. Repeat identical inputs reuse the ID. A 202 means durable enqueue. Poll the Copilot on port 8080 using a viewer token and GET /api/v1/events/{eventId} to resolve incidentId and investigationId. Until Kafka delivery and intake complete this lookup returns 404. Conflicting content returns 409. Invalid scopes return 400.
 
 ## Operator API
 

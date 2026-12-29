@@ -7,29 +7,20 @@ import java.util.*;
 
 public final class ServiceRegistry {
     public static final String NAME = "[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}";
-    public record Target(String service, String environment, String logs, String repository,
-                         String root, String revision, boolean deployed) {
+    /** Public scope metadata only. Provider routing and credentials stay at the gateway. */
+    public record Target(String service, String environment, String revision,
+                         boolean deployed, String binding, boolean diagnostics) {
         public Target {
-            if (!service.matches(NAME) || !environment.matches(NAME)
-                    || !Set.of("fixture","loki","datadog").contains(logs)
-                    || !repository.matches(NAME + "/" + NAME)
-                    || !(root.isEmpty() || root.matches(NAME + "(/" + NAME + ")*"))
-                    || ("fixture".equals(logs) ? !revision.matches("fixture-(catalog|notifications)") || deployed
-                        : !revision.matches("[a-f0-9]{40}"))) {
-                throw new IllegalArgumentException("Invalid service mapping");
-            }
+            if (!service.matches(NAME) || !environment.matches(NAME) || !revision.matches(NAME)
+                    || binding == null || !binding.matches("[a-zA-Z0-9-]{1,80}"))
+                throw new IllegalArgumentException("Invalid evidence scope");
         }
         public String key() { return service + "/" + environment; }
     }
     private final Map<String,Target> targets = new LinkedHashMap<>();
     public ServiceRegistry(ObjectMapper json, String config) throws IOException {
         var reader = json.readerFor(Target[].class).with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
-        Target[] entries;
-        if (config.isBlank()) {
-            try (var stream = ServiceRegistry.class.getResourceAsStream("/services.json")) {
-                entries = reader.readValue(stream);
-            }
-        } else entries = reader.readValue(config);
+        Target[] entries = reader.readValue(config);
         if (entries.length == 0) throw new IllegalArgumentException("Empty service registry");
         for (var target : entries) {
             if (targets.putIfAbsent(target.key(),target) != null) throw new IllegalArgumentException("Duplicate scope");

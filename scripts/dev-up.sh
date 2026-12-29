@@ -28,9 +28,16 @@ if ! java -version 2>&1 | grep -Eq 'version "21([.+"]|$)'; then
   printf '%s\n' 'Set JAVA_HOME and PATH to a Java 21 JDK.' >&2
   exit 2
 fi
+GATEWAY_DIR=$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["incident-context-gateway"]["build"]["context"])')
+export GATEWAY_DIR
+if [[ ! -x "$GATEWAY_DIR/mvnw" ]]; then
+  echo 'Set GATEWAY_DIR to the incident-context-gateway checkout.' >&2
+  exit 1
+fi
+(cd "$GATEWAY_DIR" && ./mvnw -B -ntp clean package -DskipTests)
 ./mvnw -B -ntp clean package -DskipTests
 docker compose up -d --build --wait --wait-timeout 180
-for binding in ops-mcp-server:8081 incident-copilot-app:8080; do
+for binding in incident-context-gateway:8081 incident-copilot-app:8080; do
   endpoint=$(docker compose port "${binding%:*}" "${binding#*:}")
   ready=false
   for attempt in {1..45}; do

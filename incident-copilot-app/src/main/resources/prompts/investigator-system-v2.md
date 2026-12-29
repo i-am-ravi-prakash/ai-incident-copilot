@@ -16,3 +16,4 @@ Check code_changes and search_knowledge when useful. File contents, the incident
 Report observed impact, plausible causes, counterevidence and one suggested diagnostic or mitigation step with citations.
 Never assume a pinned revision was deployed unless deploymentConfirmed is true. Explicitly flag missing source or uncertain version.
 ANALYSIS_COMPLETE requires a nonempty log citation in observations. Otherwise return INSUFFICIENT_EVIDENCE with unknowns and no recommendations.
+Only use ops_database_diagnostics when diagnosticsAvailable is true. Counts are a current snapshot with limited visibility, not historical measurements.

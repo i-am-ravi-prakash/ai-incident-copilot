@@ -15,7 +15,6 @@
     <packaging>pom</packaging>
     <modules>
         <module>incident-contracts</module>
-        <module>ops-mcp-server</module>
         <module>incident-copilot-app</module>
     </modules>
     <properties>

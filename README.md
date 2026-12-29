@@ -4,18 +4,19 @@ AI Incident Copilot helps on-call engineers trace an alert to the code involved,
 
 It brings together logs, GitHub source code and lessons from past incidents in one report. Engineers can follow each citation back to the evidence and see which questions remain open.
 
+The Incident Context Gateway pushes a short alert to the Copilot. The agent then asks for specific evidence as it investigates. The gateway handles differences between providers, so onboarding a service on an existing provider requires only configuration.
+
 ## How an investigation works
 
 ```mermaid
 flowchart TD
-    A["Alert from Grafana, Datadog or another source"] --> B["Identify the service, environment and time window"]
-    B --> C["AI agent chooses what to investigate"]
-    C --> D["Read logs from Loki or Datadog"]
-    C --> E["Inspect code at a specific GitHub commit"]
+    A["Grafana, Datadog or another alert source"] --> B["Incident Context Gateway"]
+    B -->|Normalized alert via Kafka| C["Copilot investigation agent"]
+    C -->|Read-only MCP requests| B
+    B --> D["Logs, source code and optional database diagnostics"]
+    D -->|Selected evidence via gateway| C
     C --> F["Find relevant runbooks and past incidents"]
-    D --> G["Compare findings and check citations"]
-    E --> G
-    F --> G
+    F --> G["Compare findings and validate citations"]
     G --> H["Report findings, possible causes and gaps"]
     H --> I["Engineer reviews the evidence and decides what to do"]
 ```
@@ -37,4 +38,4 @@ In this sample incident, catalog lookups are failing. The Copilot follows a stac
 - **Give the agent limited access.** The model chooses which read-only tools to call. The application enforces the scope and limits the number of calls. The agent cannot edit code, restart services or deploy fixes.
 - **Make uncertainty visible.** The Copilot checks that citations point to evidence collected during the investigation. If the evidence is insufficient, it escalates the incident for human review.
 
-[Architecture](docs/ARCHITECTURE.md) · [AI investigation workflow](docs/AGENT.md) · [Evidence retrieval](docs/RAG.md) · [System design trade-offs](docs/SYSTEM_DESIGN.md)
+[Architecture](docs/ARCHITECTURE.md) · [Gateway integration](docs/GATEWAY.md) · [AI investigation workflow](docs/AGENT.md) · [Evidence retrieval](docs/RAG.md) · [System design trade-offs](docs/SYSTEM_DESIGN.md)

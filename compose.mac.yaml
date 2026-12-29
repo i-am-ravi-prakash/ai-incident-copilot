@@ -5,7 +5,7 @@ services:
   kafka:
     environment:
       KAFKA_HEAP_OPTS: "-Xms128m -Xmx384m"
-  ops-mcp-server:
+  incident-context-gateway:
     environment: *java
   incident-copilot-app:
     environment:

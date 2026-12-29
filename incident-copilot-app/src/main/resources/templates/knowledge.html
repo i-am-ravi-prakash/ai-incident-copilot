@@ -6,7 +6,7 @@
     <h1>Knowledge</h1>
     <form method="get" th:action="@{/ui/knowledge}">
         <label>Service / environment <select name="scope" required>
-            <option th:each="target : ${targets}" th:value="${target.key()}" th:selected="${target.key() == scope}" th:text="${target.key() + ' · ' + target.logs()}"></option>
+            <option th:each="target : ${targets}" th:value="${target.key()}" th:selected="${target.key() == scope}" th:text="${target.key() + ' · ' + target.revision()}"></option>
         </select></label>
         <label>Search reviewed knowledge <input name="query" required maxlength="500" th:value="${query}"></label>
         <button>Search</button>

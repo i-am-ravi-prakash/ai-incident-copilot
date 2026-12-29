@@ -21,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Configuration(proxyBeanMethods = false)
 class IntakeKafka {
+    private final com.ravi.incidentcopilot.contracts.ServiceRegistry registry;
     private final IncidentIntake intake;
     private final ObjectMapper json;
     private final Validator validator;
@@ -28,7 +29,8 @@ class IntakeKafka {
     private final KafkaTemplate<String, String> kafka;
 
     IntakeKafka(IncidentIntake intake, ObjectMapper json, Validator validator, JdbcTemplate db,
-            KafkaTemplate<String, String> kafka) {
+            KafkaTemplate<String, String> kafka, com.ravi.incidentcopilot.contracts.ServiceRegistry registry) {
+        this.registry = registry;
         this.intake = intake;
         this.json = json;
         this.validator = validator;
@@ -68,6 +70,10 @@ class IntakeKafka {
                 throw new IllegalArgumentException("Invalid alert envelope");
             }
             Alert alert = envelope.payload();
+            if (envelope.source().startsWith("gateway.") &&
+                    !registry.require(alert.service(), alert.environment()).binding().equals(alert.binding())) {
+                throw new IllegalArgumentException("Gateway scope changed");
+            }
             var request = new IncidentIntake.Request(envelope.eventId(), alert.service(), alert.environment(),
                     alert.severity(), alert.summary(), alert.summary(), alert.windowStart(), alert.windowEnd(), null, null);
             if (!validator.validate(request).isEmpty()) {
@@ -112,5 +118,7 @@ class IntakeKafka {
     record Envelope(UUID eventId, String eventType, int schemaVersion, Instant occurredAt,
             String source, String correlationId, Alert payload) {}
     record Alert(String service, String environment, String severity, String summary,
-            Instant windowStart, Instant windowEnd) {}
+            Instant windowStart, Instant windowEnd,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            String binding) {}
 }

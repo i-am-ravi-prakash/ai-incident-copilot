@@ -71,6 +71,18 @@ public record Report(int schemaVersion, String summary, List<Observation> observ
         }
     }
 
+    /** Apply only after validating the original citations, including any discarded claims. */
+    Report requireCitedHypothesis() {
+        if (disposition != Disposition.ANALYSIS_COMPLETE || hypotheses.stream().anyMatch(h ->
+                h.supportLevel() != Support.CONTRADICTED && !h.supportingEvidenceIds().isEmpty())) {
+            return this;
+        }
+        return new Report(1, "The investigation recorded observations but no evidence-backed explanation.",
+                observations, List.of(), knowledgeReferences, List.of(),
+                List.of("Review the observations and establish a cause before taking action."),
+                Disposition.INSUFFICIENT_EVIDENCE);
+    }
+
     static Report insufficient(String reason) {
         return new Report(1, "The collected evidence does not establish a supported diagnosis.", List.of(), List.of(),
                 List.of(), List.of(), List.of(reason), Disposition.INSUFFICIENT_EVIDENCE);

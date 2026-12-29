@@ -1,0 +1,4 @@
+[
+  {"service":"catalog","environment":"local","revision":"fixture-catalog","deployed":false,"binding":"catalog-test","diagnostics":false},
+  {"service":"notifications","environment":"staging","revision":"fixture-notifications","deployed":false,"binding":"notifications-test","diagnostics":false}
+]

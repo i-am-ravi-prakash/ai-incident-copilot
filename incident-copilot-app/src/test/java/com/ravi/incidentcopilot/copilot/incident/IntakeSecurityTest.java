@@ -21,6 +21,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @Import({IntakeSecurity.class, AgentModels.class})
 class IntakeSecurityTest {
+    @org.springframework.test.context.bean.override.convention.TestBean(methodName =
+            "com.ravi.incidentcopilot.copilot.incident.TestScopes#registry")
+    com.ravi.incidentcopilot.contracts.ServiceRegistry registry;
+
     @Autowired MockMvc mvc;
     @MockitoBean IncidentIntake intake;
 

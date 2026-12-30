@@ -85,6 +85,8 @@ public class AgentTools {
         }
         Map<String,Object> input=json.convertValue(args,new com.fasterxml.jackson.core.type.TypeReference<>() {});
         kind.validate(input);
+        if (kind==InvestigationTool.ops_service_metrics && !target.metrics())
+            throw new IllegalArgumentException("Metrics unavailable");
         if (kind==InvestigationTool.ops_database_diagnostics && !target.diagnostics())
             throw new IllegalArgumentException("Diagnostics unavailable");
         Map<String,Object> mapping=json.convertValue(target,new com.fasterxml.jackson.core.type.TypeReference<>() {});

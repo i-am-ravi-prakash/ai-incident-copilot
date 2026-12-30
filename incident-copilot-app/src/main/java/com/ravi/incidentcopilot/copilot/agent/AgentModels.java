@@ -85,6 +85,18 @@ public class AgentModels {
         };
     }
 
+    boolean compact(String id) {
+        return OLLAMA.equals(id) && contextSize==4096;
+    }
+
+    ChatModel localReport(Object schema) {
+        requireAllowed(OLLAMA);
+        var api=OllamaApi.builder().baseUrl(ollamaUrl).restClientBuilder(http(120)).build();
+        return OllamaChatModel.builder().ollamaApi(api).retryTemplate(RetryTemplate.builder().maxAttempts(1).build())
+                .defaultOptions(OllamaChatOptions.builder().model(ollamaModel).temperature(0.0)
+                        .numPredict(1200).numCtx(contextSize).format(schema).build()).build();
+    }
+
     ChatModel connect(String id) {
         requireAllowed(id);
         if (OLLAMA.equals(id)) {

@@ -48,6 +48,8 @@ class AgentWorker {
     private final UUID owner = UUID.randomUUID();
     private final String prompt;
     private final String promptHash;
+    private final String localPrompt;
+    private final com.fasterxml.jackson.databind.node.ObjectNode reportSchema;
     private final String repairPrompt;
     private final int maxTurns;
     private final int maxTools;
@@ -71,7 +73,9 @@ class AgentWorker {
         prompt = new ClassPathResource("prompts/investigator-system-v2.md").getContentAsString(StandardCharsets.UTF_8);
         repairPrompt = new ClassPathResource("prompts/report-repair-v1.md").getContentAsString(StandardCharsets.UTF_8);
         String schema = new ClassPathResource("prompts/report-schema-v1.json").getContentAsString(StandardCharsets.UTF_8);
-        promptHash = digest(prompt + repairPrompt + schema);
+        localPrompt = new ClassPathResource("prompts/local-report.md").getContentAsString(StandardCharsets.UTF_8);
+        reportSchema = (com.fasterxml.jackson.databind.node.ObjectNode)json.readTree(schema);
+        promptHash = digest(prompt + repairPrompt + schema + localPrompt);
     }
 
     record Run(UUID id, long fence, String config, String question, Instant start, Instant end, Instant deadline, String mapping) {}
@@ -160,6 +164,7 @@ class AgentWorker {
         };
         var logs = call.apply("ops_search_logs",Map.of());
         StackFrame.capture(logs,call);
+        if (scope(run).metrics()) call.apply("ops_service_metrics",Map.of());
         if (scope(run).diagnostics()) call.apply("ops_database_diagnostics",Map.of());
         call.apply("code_changes",Map.of());
         call.apply(AgentTools.KNOWLEDGE, Map.of("query",ScriptedInvestigator.query(checks)));
@@ -171,7 +176,7 @@ class AgentWorker {
         List<Message> messages = new ArrayList<>();
         messages.add(new SystemMessage(prompt));
         messages.add(new UserMessage(encode(Map.of("question", Redact.text(run.question()), "service", scope(run).service(),
-                "environment", scope(run).environment(), "revision", scope(run).revision(), "deploymentConfirmed",scope(run).deployed(), "diagnosticsAvailable",scope(run).diagnostics(), "windowStart", run.start(), "windowEnd", run.end()))));
+                "environment", scope(run).environment(), "revision", scope(run).revision(), "deploymentConfirmed",scope(run).deployed(), "metricsAvailable",scope(run).metrics(), "diagnosticsAvailable",scope(run).diagnostics(), "windowStart", run.start(), "windowEnd", run.end()))));
         var earlier = db.queryForList("""
                 SELECT id,source,excerpt::text FROM evidence_items
                 WHERE investigation_id=? ORDER BY captured_at LIMIT 12
@@ -222,8 +227,8 @@ class AgentWorker {
                     var result = invoke(run, call.name(), call.arguments());
                     var responseData = result.response();
                     // A small model may stop after logs. Attach one unambiguous frame under the same tool budget.
-                    if (!enriched && "ops_search_logs".equals(call.name()) && StackFrame.first(result.captured())!=null
-                            && maxTools >= 5) {
+                    if (!enriched && "ops_search_logs".equals(call.name()) && (StackFrame.first(result.captured())!=null || scope(run).metrics())
+                            && maxTools >= 6) {
                         enriched = true;
                         var additional = new LinkedHashMap<String, JsonNode>();
                         StackFrame.capture(result.captured(),(tool,input) -> {
@@ -231,9 +236,40 @@ class AgentWorker {
                             additional.put(tool,read.response());
                             return read.captured();
                         });
+                        if (scope(run).metrics()) {
+                            var metrics=invoke(run,"ops_service_metrics","{}");
+                            additional.put("ops_service_metrics",metrics.response());
+                        }
                         responseData=json.valueToTree(Map.of("logs",responseData,"sourceContext",additional));
                     }
                     results.add(new ToolResponseMessage.ToolResponse(call.id(), call.name(), responseData.toString()));
+                }
+                if (enriched && models.compact(run.config()) && scope(run).metrics()) {
+                    // Use a fresh context for reporting on memory-constrained machines.
+                    // Keep the full evidence in PostgreSQL for validation and review.
+                    var evidence=new ArrayList<Map<String,Object>>();
+                    var ids=new ArrayList<String>();
+                    for (var item:db.queryForList("""
+                            SELECT id,source,excerpt::text FROM evidence_items WHERE investigation_id=?
+                            ORDER BY captured_at LIMIT 12
+                            """,run.id())) {
+                        String source=item.get("source").toString();
+                        if (!List.of("ops_search_logs","code_read","ops_service_metrics").contains(source)) continue;
+                        JsonNode values=json.readTree(item.get("excerpt").toString()).path("values");
+                        if (values.isEmpty()) continue;
+                        String id=item.get("id").toString();
+                        String text=values.toString();
+                        evidence.add(Map.of("evidenceId",id,"source",source,"excerpt",text.substring(0,Math.min(text.length(),1500))));
+                        ids.add(id);
+                    }
+                    if (ids.isEmpty()) return Report.insufficient("No operational evidence was available.");
+                    model=models.localReport(LocalReport.schema(reportSchema,ids));
+                    var question=messages.get(1);
+                    messages.clear();
+                    messages.add(new SystemMessage(localPrompt));
+                    messages.add(question);
+                    messages.add(new UserMessage(encode(evidence)));
+                    continue;
                 }
                 messages.add(output);
                 messages.add(ToolResponseMessage.builder().responses(results).build());

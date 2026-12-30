@@ -6,6 +6,7 @@ public enum InvestigationTool {
     ops_search_logs("Read recent logs. Optional query is a literal substring.",false,false),
     code_search("Find source paths by filename substring. Empty query lists paths.",false,false),
     code_read("Read a returned path in query, around the optional 1-based line.",true,true),
+    ops_service_metrics("Read service health summaries within the incident window. No arguments.",false,false),
     ops_database_diagnostics("Read current PostgreSQL connection and lock wait counts. No arguments.",false,false),
     code_changes("Inspect changed source in the pinned revision.",false,false);
 
@@ -19,7 +20,7 @@ public enum InvestigationTool {
     }
     public Map<String,Object> fields() {
         Map<String,Object> fields=new LinkedHashMap<>();
-        if(this!=code_changes && this!=ops_database_diagnostics) fields.put("query",Map.of("type","string","maxLength",240));
+        if(this!=code_changes && this!=ops_database_diagnostics && this!=ops_service_metrics) fields.put("query",Map.of("type","string","maxLength",240));
         if(line) fields.put("line",Map.of("type","integer","minimum",1,"maximum",160000));
         return fields;
     }

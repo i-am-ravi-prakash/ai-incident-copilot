@@ -10,7 +10,7 @@ export OLLAMA_CONTEXT_SIZE=4096
 export OLLAMA_PORT=${OLLAMA_PORT:-11435}
 [[ "$OLLAMA_PORT" =~ ^[0-9]{1,5}$ ]] || exit 2
 export OLLAMA_HOST="127.0.0.1:$OLLAMA_PORT"
-export COMPOSE_FILE=compose.yaml:compose.mac.yaml
+export COMPOSE_FILE="compose.yaml:compose.mac.yaml${TELEMETRY_NETWORK:+:compose.telemetry.yaml}"
 ./scripts/setup.sh
 if ! curl -fsS --max-time 20 "http://$OLLAMA_HOST/api/tags" >/dev/null 2>&1; then
   mkdir -p .local

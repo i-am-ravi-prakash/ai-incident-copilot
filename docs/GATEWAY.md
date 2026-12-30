@@ -18,3 +18,9 @@ The shared launcher passes service settings to the gateway. For separate deploym
 4. For onboarding, choose distinct registered service names per environment, set a verified source revision and configure credentials on the gateway. Restart both services to refresh the scope catalog. A new supported service needs no Java code. A new provider protocol requires a gateway adapter.
 
 The model cannot select a host, run arbitrary SQL or execute an application command. MCP credentials grant access across registered services in a single trust boundary. The built-in registry and replay contain synthetic data. Configure upstream filtering, scoped credentials, retention policies, TLS and broker authentication before handling private operational data.
+
+## Connect a local metrics network
+
+For an existing Docker monitoring network, export TELEMETRY_NETWORK with its name and PROMETHEUS_URL with the internal Prometheus origin. Use `COMPOSE_FILE=compose.yaml:compose.mac.yaml:compose.telemetry.yaml ./scripts/dev-up.sh --mode demo` or run `./scripts/mac-live.sh` with the same two variables exported. Only the gateway joins the monitoring network. It accepts Grafana alerts at `http://incident-context-gateway:8081/api/v1/hooks/grafana` with the configured webhook bearer. Keep that token separate from the MCP token.
+
+Enable metrics in the gateway registry for selected services. The local model receives a bounded metrics summary alongside log evidence when the tool budget allows. A metric spike supports triage but cannot by itself establish a cause. Inspect the report and evidence separately to see what was actually cited.

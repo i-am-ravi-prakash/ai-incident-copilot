@@ -87,6 +87,8 @@ services:
       DD_URL: ${DD_URL:-https://api.datadoghq.com}
       DD_API_KEY: ${DD_API_KEY:-}
       DD_APP_KEY: ${DD_APP_KEY:-}
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-}
+      PROMETHEUS_TOKEN: ${PROMETHEUS_TOKEN:-}
       LOKI_URL: ${LOKI_URL:-}
       LOKI_TOKEN: ${LOKI_TOKEN:-}
     ports:

@@ -1,0 +1,8 @@
+# Join only the evidence gateway to the operator's monitoring network.
+services:
+  incident-context-gateway:
+    networks: [default, telemetry]
+networks:
+  telemetry:
+    external: true
+    name: ${TELEMETRY_NETWORK:?Set TELEMETRY_NETWORK to a monitoring network}

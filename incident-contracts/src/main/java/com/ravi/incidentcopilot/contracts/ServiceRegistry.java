@@ -9,7 +9,12 @@ public final class ServiceRegistry {
     public static final String NAME = "[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}";
     /** Public scope metadata only. Provider routing and credentials stay at the gateway. */
     public record Target(String service, String environment, String revision,
-                         boolean deployed, String binding, boolean diagnostics) {
+                         boolean deployed, String binding, boolean diagnostics,
+                         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+                         boolean metrics) {
+        public Target(String service,String environment,String revision,boolean deployed,String binding,boolean diagnostics) {
+            this(service,environment,revision,deployed,binding,diagnostics,false);
+        }
         public Target {
             if (!service.matches(NAME) || !environment.matches(NAME) || !revision.matches(NAME)
                     || binding == null || !binding.matches("[a-zA-Z0-9-]{1,80}"))

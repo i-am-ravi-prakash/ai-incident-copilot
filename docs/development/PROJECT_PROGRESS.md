@@ -58,3 +58,25 @@ export OLLAMA_MODELS="$PWD/../native-models" OLLAMA_PORT=21435
 - `for file in scripts/*.sh; do bash -n "$file" || exit; done`, `python3 -m py_compile scripts/*.py`, `docker compose -f compose.yaml -f compose.mac.yaml config --quiet` and `docker compose -f compose.yaml -f compose.tracing.yaml config --quiet` passed. The tracing overlay was configuration-checked only.
 - Final `./scripts/dev-up.sh --mode demo && ./scripts/demo.sh && python3 scripts/check-console.py && ./scripts/evaluate.sh --mode demo --max-cases 40` passed. Datadog and generic replay, conflicts and unknown scopes, Grafana isolation, manual intake and authenticated pages passed. Run 20261228T155047450166Z matched 40/40 expected dispositions (20 complete, 20 insufficient). This measures scripted behavior only. Ran `./scripts/dev-down.sh && docker compose ps -q` successfully with no remaining running containers in the isolated stack. Volumes retained.
 - Next validation requires an authorized real service mapping, its deployed GitHub SHA and log credentials. Send a known alert and compare the report to the actual log window and pinned source. Real provider tenants, hosted chat and an upgrade with existing production data have not been exercised.
+
+## 2026-12-30 — Optional scoped metrics and local constrained reports
+
+The gateway advertises metrics only on registered scopes that enable them. Copilot passes the frozen binding and time window to ops_service_metrics. Local 4096-token Ollama runs with metrics available can switch from tool calling to a separate schema-constrained report after evidence enrichment. The schema limits UUID choices to the evidence supplied in that turn. The existing source, log, disposition and cited-hypothesis validators still apply.
+
+The isolated integration used the following shell settings. APP below denotes the instrumented service repository and GATEWAY_DIR points to the local gateway checkout.
+
+```bash
+export COMPOSE_PROJECT_NAME=wallettriage COPILOT_PORT=28180 OPS_PORT=28181 KAFKA_PORT=29193 POSTGRES_PORT=25532
+export OPS_MCP_URL=http://127.0.0.1:28181 TELEMETRY_NETWORK=walletobs_telemetry PROMETHEUS_URL=http://prometheus:9090
+export GATEWAY_EVIDENCE_DIR="$APP/.local/obs-test"
+export SERVICE_REGISTRY=$(OBS_DIR="$GATEWAY_EVIDENCE_DIR" "$APP/scripts/context-snapshot.sh")
+export COMPOSE_FILE=compose.yaml:compose.mac.yaml:compose.telemetry.yaml
+export OLLAMA_MODELS="$PWD/../native-models" OLLAMA_PORT=21435
+./scripts/dev-up.sh --mode demo
+```
+
+- `./mvnw -B -ntp clean verify` passed 16 tests initially and 17 after adding the per-run schema test. Gateway verification passed 14 tests. The workflow now references gateway commit f7851d6. Publish the gateway before pushing this workflow.
+- With the isolated monitoring stack running, `python3 scripts/check-telemetry.py` in the instrumented application generated a real timeout alert. Grafana delivered it to the gateway and Kafka delivered it to Copilot. Scripted run 5d8cd521-39a3-443f-aa93-24b17e110ea6 reached ANALYSIS_COMPLETE with zero model turns and six tool calls. The audit showed successful log, code search, code read, service metrics and change-history calls. Snapshot history was unavailable.
+- To limit memory pressure, stopped the isolated workload and Grafana, retained Prometheus and the read-only log/source snapshot, then ran `./scripts/mac-live.sh`. Submitted a follow-up to `POST /api/v1/incidents/834a265a-f0ad-46c4-87da-4a0844c68eee/investigations` with the operator token and a new idempotency key. The first Qwen 2.5 1.5B run 267fd33e-e807-44d4-946f-1e23725ef9e7 escalated after invalid report or citations.
+- Rebuilt the app with `./mvnw -B -ntp package -DskipTests` and `docker compose up -d --no-deps --build incident-copilot-app` under the same live configuration. Repeated the follow-up. Run 098d949b-de01-48dd-8ac6-9006b1ae5d5c reached ANALYSIS_COMPLETE in 86 seconds. Ollama made two successful chat calls. Four MCP calls captured log, code search, code read and metrics evidence. The report cited the log and source and left the underlying cause unknown. This is one successful local follow-up, not a general accuracy claim. `./scripts/mac-stop.sh` stopped this isolated stack and its native model.
+- Remaining external check requires authorized Datadog credentials and a scoped hosted log sample. No hosted telemetry was sent.
